@@ -1,0 +1,115 @@
+import { create } from "zustand";
+import { cloud, run } from "./cloud";
+import { dateKey } from "./dates";
+import { events, family, members, messages } from "./seed";
+import { supabase } from "./supabase";
+import type { Category, EventMessage, Family, FamilyEvent, Member, Priority } from "./types";
+
+export interface NewEvent {
+  title: string;
+  starts_at: string;
+  category: Category;
+  priority: Priority;
+  assign_all: boolean;
+  assignees: string[];
+}
+export type MemberInput = Pick<Member, "name" | "relationship"> &
+  Partial<Pick<Member, "nickname" | "age" | "pet" | "role">>;
+
+/** loading → (onboarding) → ready; error = sin sesión ni caché. */
+export type AppStatus = "loading" | "onboarding" | "ready" | "error";
+
+interface NidoState {
+  mode: "demo" | "cloud"; // cloud = Supabase configurado
+  status: AppStatus;
+  syncError: string | null;
+  filterId: string; // "all" | Member.id
+  selectedDate: string; // YYYY-MM-DD
+  setFilter: (id: string) => void;
+  setDate: (key: string) => void;
+  addEvent: (e: NewEvent) => void;
+  saveMember: (input: MemberInput, id?: string) => void;
+  family: Family;
+  members: Member[];
+  events: FamilyEvent[];
+  messages: EventMessage[];
+  currentId: string; // miembro activo (demo: simulado; cloud: mi perfil)
+  setCurrent: (id: string) => void;
+  complete: (eventId: string) => void;
+  approve: (eventId: string) => void;
+  send: (eventId: string, body: string) => void;
+}
+
+const fail = (message: string) => useNido.setState({ syncError: message });
+
+/**
+ * Estado de la app. En demo (sin variables de Supabase) vive en memoria + localStorage;
+ * con Supabase cada acción es optimista y se escribe en la base (ver cloud.ts / sync.ts).
+ * Misma semántica que los triggers/RLS de supabase/schema.sql.
+ */
+export const useNido = create<NidoState>((set, get) => ({
+  mode: supabase ? "cloud" : "demo",
+  status: "loading",
+  syncError: null,
+  family,
+  members,
+  events,
+  messages,
+  currentId: "m-mama",
+  filterId: "all",
+  selectedDate: dateKey(new Date()),
+
+  setCurrent: (id) => set({ currentId: id }),
+  setFilter: (id) => set({ filterId: id }),
+  setDate: (key) => set({ selectedDate: key }),
+
+  addEvent: (e) => {
+    const s = get();
+    if (s.members.find((m) => m.id === s.currentId)?.role !== "admin") return; // RLS: solo admin crea
+    const ev: FamilyEvent = { ...e, id: crypto.randomUUID(), family_id: s.family.id, status: "pending" };
+    set({ events: [...s.events, ev] });
+    if (s.mode === "cloud") run(cloud.insertEvent(ev, s.currentId), fail);
+  },
+
+  saveMember: (input, id) => {
+    const s = get();
+    if (s.members.find((m) => m.id === s.currentId)?.role !== "admin") return;
+    if (id) {
+      const next = s.members.map((m) => (m.id === id ? { ...m, ...input } : m));
+      set({ members: next });
+      const m = next.find((x) => x.id === id);
+      if (m && s.mode === "cloud") run(cloud.updateMember(m), fail);
+    } else {
+      const m: Member = { role: "member", ...input, id: crypto.randomUUID(), family_id: s.family.id };
+      set({ members: [...s.members, m] });
+      if (s.mode === "cloud") run(cloud.insertMember(m), fail);
+    }
+  },
+
+  complete: (eventId) => {
+    const s = get();
+    const ev = s.events.find((e) => e.id === eventId);
+    if (!ev || ev.status !== "pending") return;
+    set({ events: s.events.map((e) => (e.id === eventId ? { ...e, status: "completed" } : e)) });
+    if (s.mode === "cloud") run(cloud.setStatus(eventId, "completed"), fail);
+  },
+
+  approve: (eventId) => {
+    const s = get();
+    const ev = s.events.find((e) => e.id === eventId);
+    if (s.members.find((m) => m.id === s.currentId)?.role !== "admin" || !ev || ev.status === "approved") return;
+    set({ events: s.events.map((e) => (e.id === eventId ? { ...e, status: "approved" } : e)) });
+    if (s.mode === "cloud") run(cloud.setStatus(eventId, "approved"), fail);
+  },
+
+  send: (eventId, body) => {
+    const text = body.trim();
+    if (!text) return;
+    const s = get();
+    const msg: EventMessage = {
+      id: crypto.randomUUID(), event_id: eventId, author_id: s.currentId, body: text, created_at: new Date().toISOString(),
+    };
+    set({ messages: [...s.messages, msg] });
+    if (s.mode === "cloud") run(cloud.insertMessage(msg), fail);
+  },
+}));

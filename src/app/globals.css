@@ -1,0 +1,69 @@
+@import "tailwindcss";
+@import "../styles/tokens.css";
+@config "../../tailwind.config.ts";
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    background: var(--color-page);
+  }
+  body {
+    min-height: 100dvh;
+    color: var(--color-fg);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.45;
+    background: var(--color-page);
+    overscroll-behavior-y: none;
+  }
+  /* Gradientes ambientales del lienzo */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(60% 40% at 100% 0%, rgba(233, 224, 181, 0.35), transparent 70%),
+      radial-gradient(70% 45% at 0% 100%, rgba(220, 236, 245, 0.3), transparent 70%);
+  }
+  h1, h2, h3 { font-family: var(--font-heading); color: var(--color-fg); }
+  input, button, textarea { font: inherit; }
+  :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  ::selection { background: rgba(139, 123, 232, 0.25); }
+}
+
+@layer components {
+  /* Vidrio táctil */
+  .glass {
+    background: var(--color-glass);
+    -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(24px);
+    border: 1px solid var(--color-line);
+    box-shadow: var(--shadow-glass);
+    border-radius: var(--radius-card);
+  }
+  .field {
+    min-height: var(--tap-min);
+    width: 100%;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid rgba(41, 15, 15, 0.12);
+    padding: 0 14px;
+    font-size: 13px;
+    color: var(--color-fg);
+    outline: none;
+  }
+  .field::placeholder { color: #8f817a; }
+  .field:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px rgba(139, 123, 232, 0.3); }
+  .label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--color-mute); letter-spacing: 0.02em; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
