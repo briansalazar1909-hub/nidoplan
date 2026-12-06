@@ -15,10 +15,6 @@ export const metadata: Metadata = {
   description: "Calendario familiar gamificado",
   manifest: "/manifest.json",
   appleWebApp: { capable: true, title: "NidoPlan", statusBarStyle: "default" },
-  icons: {
-    icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
-    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
-  },
   other: {
     "apple-mobile-web-app-capable": "yes",
     "mobile-web-app-capable": "yes",
@@ -27,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#faf7f0",
+  themeColor: "#DCECE2",
   colorScheme: "light",
   width: "device-width",
   initialScale: 1,
