@@ -3,6 +3,7 @@
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { useMemo, useRef, useState } from "react";
+import { radioKeys } from "@/lib/roving";
 import { newItem, useNotes, type Note, type NoteItem } from "@/lib/notes";
 import { useNido } from "@/lib/store";
 import { Avatar } from "./Avatar";
@@ -53,11 +54,11 @@ export function NotesTab({ onOpenEvent }: { onOpenEvent: (id: string) => void })
         </button>
       </div>
 
-      <div role="radiogroup" aria-label="Filtrar notas" className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+      <div role="radiogroup" aria-label="Filtrar notas" onKeyDown={radioKeys} className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
         {FILTERS.map((f) => (
           <button
-            key={f.key} role="radio" aria-checked={filter === f.key} onClick={() => setFilter(f.key)}
-            className={`min-h-[40px] shrink-0 rounded-full border px-4 text-body font-semibold ${
+            key={f.key} role="radio" aria-checked={filter === f.key} tabIndex={filter === f.key ? 0 : -1} onClick={() => setFilter(f.key)}
+            className={`min-h-[44px] shrink-0 rounded-full border px-4 text-body font-semibold ${
               filter === f.key ? "border-fg bg-fg text-page" : "border-line bg-white/80 text-fg"
             }`}
           >
@@ -87,7 +88,9 @@ function NoteCard({
 }: { note: Note; onEdit: () => void; onOpenEvent: (id: string) => void }) {
   const members = useNido((s) => s.members);
   const ev = useNido((s) => s.events.find((e) => e.id === note.eventId));
-  const { toggle, remove } = useNotes();
+  const toggle = useNotes((s) => s.toggle);
+  const remove = useNotes((s) => s.remove);
+  const [confirm, setConfirm] = useState(false);
   const author = members.find((m) => m.id === note.authorId);
 
   return (
@@ -95,12 +98,22 @@ function NoteCard({
       <header className="flex items-start gap-2.5">
         {author && <Avatar member={author} size={28} />}
         <h2 className="min-w-0 flex-1 pt-0.5 text-card">{note.title || "Sin título"}</h2>
-        <button onClick={onEdit} aria-label={`Editar ${note.title}`} className="grid min-h-[36px] min-w-[36px] place-items-center rounded-full text-mute">
-          <Icon name="edit" size={16} />
-        </button>
-        <button onClick={() => remove(note.id)} aria-label={`Eliminar ${note.title}`} className="grid min-h-[36px] min-w-[36px] place-items-center rounded-full text-mute">
-          <Icon name="close" size={16} />
-        </button>
+        {confirm ? (
+          <span role="alertdialog" aria-label="Confirmar eliminación" className="flex shrink-0 items-center text-meta font-semibold">
+            <span className="pr-1">¿Eliminar?</span>
+            <button onClick={() => remove(note.id)} className="min-h-[44px] min-w-[44px] rounded-full text-error">Sí</button>
+            <button onClick={() => setConfirm(false)} className="min-h-[44px] min-w-[44px] rounded-full">No</button>
+          </span>
+        ) : (
+          <>
+            <button onClick={onEdit} aria-label={`Editar ${note.title}`} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-mute">
+              <Icon name="edit" size={16} />
+            </button>
+            <button onClick={() => setConfirm(true)} aria-label={`Eliminar ${note.title}`} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-mute">
+              <Icon name="close" size={16} />
+            </button>
+          </>
+        )}
       </header>
 
       {note.body && <p className="mt-2 whitespace-pre-wrap text-body">{note.body}</p>}
@@ -110,7 +123,7 @@ function NoteCard({
             <li key={i.id}>
               <button
                 onClick={() => toggle(note.id, i.id)} role="checkbox" aria-checked={i.done}
-                className="flex min-h-[40px] w-full items-center gap-2.5 text-left"
+                className="flex min-h-[44px] w-full items-center gap-2.5 text-left"
               >
                 <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border ${i.done ? "border-teal bg-teal text-white" : "border-fg/25 bg-white"}`}>
                   {i.done && <Icon name="check" size={13} stroke={3} />}
@@ -125,9 +138,9 @@ function NoteCard({
       {ev && (
         <button
           onClick={() => onOpenEvent(ev.id)}
-          className="mt-2.5 inline-flex min-h-[40px] max-w-full items-center gap-1.5 rounded-full bg-violet/10 px-3.5 text-meta font-semibold text-fg"
+          className="mt-2.5 inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-full bg-violet/10 px-3.5 text-meta font-semibold text-fg"
         >
-          <Icon name="calendar" size={14} className="shrink-0 text-violet" />
+          <Icon name="calendar" size={14} className="shrink-0 text-violet-ink" />
           <span className="truncate">{ev.title} · {hhmm(ev.starts_at)}</span>
         </button>
       )}
@@ -150,7 +163,8 @@ function NoteSheet({
 function NoteForm({
   initial, events, onDone,
 }: { initial?: Note; events: { id: string; title: string; starts_at: string }[]; onDone: () => void }) {
-  const { add, update } = useNotes();
+  const add = useNotes((s) => s.add);
+  const update = useNotes((s) => s.update);
   const currentId = useNido((s) => s.currentId);
   const [title, setTitle] = useState(initial?.title ?? "");
   const [mode, setMode] = useState<"text" | "list">(initial && initial.items.length > 0 ? "list" : "text");
@@ -186,11 +200,11 @@ function NoteForm({
         <input id="n-title" value={title} onChange={(e) => setTitle(e.target.value)} className="field" placeholder="Ej. Lista del súper" autoComplete="off" />
       </div>
 
-      <div role="radiogroup" aria-label="Tipo de nota" className="grid grid-cols-2 gap-1 rounded-full border border-line bg-white/70 p-1">
+      <div role="radiogroup" aria-label="Tipo de nota" onKeyDown={radioKeys} className="grid grid-cols-2 gap-1 rounded-full border border-line bg-white/70 p-1">
         {([["text", "Texto libre"], ["list", "Checklist"]] as const).map(([k, l]) => (
           <button
-            key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)}
-            className={`min-h-[40px] rounded-full text-body font-semibold ${mode === k ? "bg-fg text-page" : "text-fg"}`}
+            key={k} type="button" role="radio" aria-checked={mode === k} tabIndex={mode === k ? 0 : -1} onClick={() => setMode(k)}
+            className={`min-h-[44px] rounded-full text-body font-semibold ${mode === k ? "bg-fg text-page" : "text-fg"}`}
           >
             {l}
           </button>
@@ -225,7 +239,7 @@ function NoteForm({
               </div>
             ))}
           </div>
-          <button type="button" onClick={() => setItems((l) => [...l, newItem()])} className="mt-2 inline-flex min-h-tap items-center gap-1.5 text-body font-semibold text-violet">
+          <button type="button" onClick={() => setItems((l) => [...l, newItem()])} className="mt-2 inline-flex min-h-tap items-center gap-1.5 text-body font-semibold text-violet-ink">
             <Icon name="plus" size={16} /> Añadir elemento
           </button>
         </fieldset>
@@ -243,7 +257,7 @@ function NoteForm({
         </select>
       </div>
 
-      {error && <p role="alert" className="text-body font-semibold text-[#b3322f]">{error}</p>}
+      {error && <p role="alert" className="text-body font-semibold text-error">{error}</p>}
       <button className="min-h-[48px] w-full rounded-full bg-fg text-card text-page">{initial ? "Guardar cambios" : "Guardar nota"}</button>
     </form>
   );

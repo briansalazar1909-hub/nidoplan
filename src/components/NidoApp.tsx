@@ -25,7 +25,10 @@ import { TribePanel } from "./TribePanel";
 gsap.registerPlugin(useGSAP);
 
 export default function NidoApp() {
-  const { events, filterId, status, syncError } = useNido();
+  const events = useNido((s) => s.events);
+  const filterId = useNido((s) => s.filterId);
+  const status = useNido((s) => s.status);
+  const syncError = useNido((s) => s.syncError);
   const [tab, setTab] = useState<Tab>("inicio");
   const [detailId, setDetailId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -73,9 +76,9 @@ export default function NidoApp() {
             <MascotStage />
             <div className="mt-6 flex items-baseline justify-between">
               <h2 className="text-block">Para hoy</h2>
-              <button onClick={() => setTab("calendario")} className="min-h-tap text-meta font-semibold text-violet">Ver calendario</button>
+              <button onClick={() => setTab("calendario")} className="min-h-tap text-meta font-semibold text-violet-ink">Ver calendario</button>
             </div>
-            <EventList events={today} onOpen={setDetailId} empty="Nada programado para hoy." />
+            <EventList events={today} onOpen={setDetailId} empty="Hoy no hay nada programado. Toca + para añadir un compromiso." />
           </>
         )}
         {tab === "calendario" && <CalendarTab onOpen={setDetailId} />}

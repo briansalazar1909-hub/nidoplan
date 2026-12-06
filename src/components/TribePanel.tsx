@@ -24,7 +24,11 @@ const STEPS: Record<Platform, { icon: IconName; title: string; hint: string }[]>
 };
 
 export function TribePanel({ onProfile }: { onProfile: (t: "new" | string) => void }) {
-  const { family, members, currentId, setCurrent, mode } = useNido();
+  const family = useNido((s) => s.family);
+  const members = useNido((s) => s.members);
+  const currentId = useNido((s) => s.currentId);
+  const setCurrent = useNido((s) => s.setCurrent);
+  const mode = useNido((s) => s.mode);
   // La app se renderiza solo en cliente (page.tsx, ssr: false): window existe.
   const [platform, setPlatform] = useState<Platform>(() =>
     /android/i.test(navigator.userAgent) ? "android" : "ios",
@@ -54,7 +58,7 @@ export function TribePanel({ onProfile }: { onProfile: (t: "new" | string) => vo
         <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
           <a
             href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer"
-            className="flex min-h-tap items-center justify-center gap-2 rounded-full bg-violet text-body font-semibold text-white"
+            className="flex min-h-tap items-center justify-center gap-2 rounded-full bg-fg text-body font-semibold text-page"
           >
             <Icon name="share" size={16} /> Compartir por WhatsApp
           </a>
@@ -139,7 +143,7 @@ export function TribePanel({ onProfile }: { onProfile: (t: "new" | string) => vo
                   {m.relationship}{m.age != null && ` · ${m.age} años`}{m.role === "admin" && " · admin"}
                 </p>
               </div>
-              {mode === "demo" && m.id !== currentId && (
+              {mode === "local" && m.id !== currentId && (
                 <button
                   onClick={() => setCurrent(m.id)}
                   className="min-h-tap rounded-full bg-fg/[0.07] px-3 text-meta font-semibold"
@@ -156,7 +160,7 @@ export function TribePanel({ onProfile }: { onProfile: (t: "new" | string) => vo
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-meta text-mute">Sesión simulada como {members.find((m) => m.id === currentId)?.nickname}.</p>
+        {mode === "local" && <p className="mt-2 text-meta text-mute">Usando la app como {members.find((m) => m.id === currentId)?.name}.</p>}
       </div>
     </div>
   );

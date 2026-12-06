@@ -5,13 +5,14 @@
   /* Lienzo crema y vidrio táctil */
   --color-page: #faf7f0;
   --color-card: #ffffff;
-  --color-glass: rgba(255, 255, 255, 0.85);
+  --color-glass: rgba(255, 255, 255, 0.9);
   --color-line: rgba(41, 15, 15, 0.08);
 
   /* Tinta espresso */
   --color-fg: #290f0f;
   --color-mute: #7a6a63;
-  --color-faint: #8f817a;
+  --color-faint: #75675f;
+  --color-ink2: #523b35;
   --color-on-light: #290f0f;
 
   /* Acentos */
@@ -21,12 +22,21 @@
   --color-rose: #e5869a;
   --color-primary: #8b7be8;
   --color-star: #8b7be8;
-  --color-success: #4c8766;
+  --color-success: #3e7a5a;
+  --color-error: #b3322f;
+  --color-sand: #f1e9d2;
+  --color-sun: #e9b44c;
+  --color-violet-ink: #5b4bc4;
 
   /* Prioridades -> color de tarjeta */
   --priority-normal: #5b9a78;
   --priority-important: #8b7be8;
   --priority-urgent: #e88d67;
+
+  /* Tintes pastel de prioridad (tinta espresso encima, contraste >7:1) */
+  --tint-urgent: #f8c4b0;
+  --tint-important: #d6cefc;
+  --tint-normal: #bce3ce;
 
   /* Radios y sombras */
   --radius-card: 18px;

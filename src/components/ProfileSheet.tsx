@@ -10,7 +10,9 @@ import { Sheet } from "./Sheet";
 
 /** target: false = cerrado · "new" = crear · Member.id = editar. */
 export function ProfileSheet({ target, onClose }: { target: false | "new" | string; onClose: () => void }) {
-  const { members, currentId, saveMember } = useNido();
+  const members = useNido((s) => s.members);
+  const currentId = useNido((s) => s.currentId);
+  const saveMember = useNido((s) => s.saveMember);
   const editing = target && target !== "new" ? members.find((m) => m.id === target) : undefined;
   const isAdmin = members.find((m) => m.id === currentId)?.role === "admin";
 
@@ -86,7 +88,7 @@ function Form({
         </div>
       </div>
 
-      {error && <p role="alert" className="text-body font-semibold text-[#b3322f]">{error}</p>}
+      {error && <p role="alert" className="text-body font-semibold text-error">{error}</p>}
       <button className="min-h-[48px] w-full rounded-full bg-fg text-card text-page">Guardar</button>
     </form>
   );

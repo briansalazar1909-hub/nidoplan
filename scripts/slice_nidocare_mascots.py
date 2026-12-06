@@ -15,7 +15,7 @@ from PIL import Image, ImageFilter
 from scipy import ndimage as ndi
 
 ROOT = Path(__file__).resolve().parent.parent
-SHEETS = ROOT / "public" / "mascots" / "nidocare_sheets"
+SHEETS = ROOT / "scripts" / "source" / "nidocare_sheets"
 OUT = ROOT / "public" / "mascots"
 SIZE = 512
 

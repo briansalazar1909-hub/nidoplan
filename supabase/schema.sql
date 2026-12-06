@@ -99,26 +99,28 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- ───────── RPC: crear / unirse a familia ─────────
-create or replace function create_family(fam_name text, my_name text, my_relationship text)
+drop function if exists create_family(text, text, text);
+create or replace function create_family(fam_name text, my_name text, my_relationship text, my_pet pet_kind default 'mochi')
 returns families language plpgsql security definer set search_path = public as $$
 declare f families;
 begin
   if auth.uid() is null then raise exception 'Sesión requerida'; end if;
   insert into families (name, created_by) values (fam_name, auth.uid()) returning * into f;
-  insert into family_members (family_id, user_id, name, relationship, role)
-  values (f.id, auth.uid(), my_name, my_relationship, 'admin');
+  insert into family_members (family_id, user_id, name, relationship, role, pet)
+  values (f.id, auth.uid(), my_name, my_relationship, 'admin', my_pet);
   return f;
 end $$;
 
-create or replace function join_family(code text, my_name text, my_relationship text)
+drop function if exists join_family(text, text, text);
+create or replace function join_family(code text, my_name text, my_relationship text, my_pet pet_kind default 'mochi')
 returns family_members language plpgsql security definer set search_path = public as $$
 declare f families; m family_members;
 begin
   if auth.uid() is null then raise exception 'Sesión requerida'; end if;
   select * into f from families where invite_code = upper(code);
   if not found then raise exception 'Código de invitación inválido'; end if;
-  insert into family_members (family_id, user_id, name, relationship, role)
-  values (f.id, auth.uid(), my_name, my_relationship, 'member')
+  insert into family_members (family_id, user_id, name, relationship, role, pet)
+  values (f.id, auth.uid(), my_name, my_relationship, 'member', my_pet)
   returning * into m;
   return m;
 end $$;

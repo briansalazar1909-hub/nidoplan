@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { cloud, run } from "./cloud";
 import { dateKey } from "./dates";
-import { events, family, members, messages } from "./seed";
 import { supabase } from "./supabase";
 import type { Category, EventMessage, Family, FamilyEvent, Member, Priority } from "./types";
 
@@ -20,7 +19,7 @@ export type MemberInput = Pick<Member, "name" | "relationship"> &
 export type AppStatus = "loading" | "onboarding" | "ready" | "error";
 
 interface NidoState {
-  mode: "demo" | "cloud"; // cloud = Supabase configurado
+  mode: "local" | "cloud"; // cloud = Supabase configurado; local = sin variables, solo este dispositivo
   status: AppStatus;
   syncError: string | null;
   filterId: string; // "all" | Member.id
@@ -33,7 +32,7 @@ interface NidoState {
   members: Member[];
   events: FamilyEvent[];
   messages: EventMessage[];
-  currentId: string; // miembro activo (demo: simulado; cloud: mi perfil)
+  currentId: string; // miembro activo (local: perfil activo; cloud: mi perfil)
   setCurrent: (id: string) => void;
   complete: (eventId: string) => void;
   approve: (eventId: string) => void;
@@ -43,19 +42,19 @@ interface NidoState {
 const fail = (message: string) => useNido.setState({ syncError: message });
 
 /**
- * Estado de la app. En demo (sin variables de Supabase) vive en memoria + localStorage;
+ * Estado de la app. Sin variables de Supabase (modo local) vive en memoria + localStorage;
  * con Supabase cada acción es optimista y se escribe en la base (ver cloud.ts / sync.ts).
  * Misma semántica que los triggers/RLS de supabase/schema.sql.
  */
 export const useNido = create<NidoState>((set, get) => ({
-  mode: supabase ? "cloud" : "demo",
+  mode: supabase ? "cloud" : "local",
   status: "loading",
   syncError: null,
-  family,
-  members,
-  events,
-  messages,
-  currentId: "m-mama",
+  family: { id: "", name: "", invite_code: "" }, // vacío hasta el onboarding
+  members: [],
+  events: [],
+  messages: [],
+  currentId: "",
   filterId: "all",
   selectedDate: dateKey(new Date()),
 

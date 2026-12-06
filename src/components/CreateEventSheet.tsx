@@ -10,7 +10,10 @@ import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
 
 export function CreateEventSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { members, currentId, selectedDate, addEvent } = useNido();
+  const members = useNido((s) => s.members);
+  const currentId = useNido((s) => s.currentId);
+  const selectedDate = useNido((s) => s.selectedDate);
+  const addEvent = useNido((s) => s.addEvent);
   const isAdmin = members.find((m) => m.id === currentId)?.role === "admin";
 
   const [title, setTitle] = useState("");
@@ -95,7 +98,7 @@ export function CreateEventSheet({ open, onClose }: { open: boolean; onClose: ()
             </div>
           </fieldset>
 
-          {error && <p role="alert" className="text-body font-semibold text-[#b3322f]">{error}</p>}
+          {error && <p role="alert" className="text-body font-semibold text-error">{error}</p>}
           <button className="min-h-[48px] w-full rounded-full bg-fg text-card text-page">
             Crear evento
           </button>

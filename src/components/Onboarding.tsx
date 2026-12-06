@@ -2,13 +2,16 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { petImg } from "@/lib/mood";
+import { PET_LIST, PET_NAME, petImg } from "@/lib/mood";
+import { radioKeys } from "@/lib/roving";
+import type { Pet } from "@/lib/types";
 import { createFamily, joinFamily } from "@/lib/sync";
 import { useNido } from "@/lib/store";
 
 /** Pantallas previas a la app con Supabase: cargando, error o crear/unirse a una familia. */
 export function Gate() {
-  const { status, syncError } = useNido();
+  const status = useNido((s) => s.status);
+  const syncError = useNido((s) => s.syncError);
 
   if (status === "onboarding") return <Onboarding />;
   return (
@@ -36,18 +39,19 @@ function Onboarding() {
   const [join, setJoin] = useState(code);
   const [name, setName] = useState("");
   const [rel, setRel] = useState("");
+  const [pet, setPet] = useState<Pet>("mochi");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim() || !rel.trim()) return setError("Tu nombre y parentesco son obligatorios.");
+    if (!name.trim()) return setError("Escribe tu nombre.");
     if (mode === "create" ? !fam.trim() : !join.trim()) return setError(mode === "create" ? "Ponle nombre a tu familia." : "Escribe el código de invitación.");
     setBusy(true);
     setError("");
     try {
-      if (mode === "create") await createFamily(fam.trim(), name.trim(), rel.trim());
-      else await joinFamily(join.trim(), name.trim(), rel.trim());
+      if (mode === "create") await createFamily(fam.trim(), name.trim(), rel.trim() || "familiar", pet);
+      else await joinFamily(join.trim(), name.trim(), rel.trim() || "familiar", pet);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo completar.");
       setBusy(false);
@@ -63,7 +67,7 @@ function Onboarding() {
       <div role="radiogroup" aria-label="Opción" className="mt-5 grid grid-cols-2 gap-1 rounded-full border border-line bg-white/70 p-1">
         {([["create", "Crear familia"], ["join", "Tengo un código"]] as const).map(([k, l]) => (
           <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)}
-            className={`min-h-[40px] rounded-full text-body font-semibold ${mode === k ? "bg-fg text-page" : "text-fg"}`}>
+            className={`min-h-[44px] rounded-full text-body font-semibold ${mode === k ? "bg-fg text-page" : "text-fg"}`}>
             {l}
           </button>
         ))}
@@ -73,7 +77,7 @@ function Onboarding() {
         {mode === "create" ? (
           <div>
             <label htmlFor="o-fam" className="label">Nombre de la familia</label>
-            <input id="o-fam" value={fam} onChange={(e) => setFam(e.target.value)} className="field" placeholder="Ej. Familia Salazar" autoComplete="off" />
+            <input id="o-fam" value={fam} onChange={(e) => setFam(e.target.value)} className="field" placeholder="Ej. Familia Pérez" autoComplete="off" />
           </div>
         ) : (
           <div>
@@ -87,11 +91,25 @@ function Onboarding() {
             <input id="o-name" value={name} onChange={(e) => setName(e.target.value)} className="field" autoComplete="given-name" />
           </div>
           <div>
-            <label htmlFor="o-rel" className="label">Parentesco</label>
+            <label htmlFor="o-rel" className="label">Parentesco (opcional)</label>
             <input id="o-rel" value={rel} onChange={(e) => setRel(e.target.value)} className="field" placeholder="mamá, papá…" autoComplete="off" />
           </div>
         </div>
-        {error && <p role="alert" className="text-body font-semibold text-[#b3322f]">{error}</p>}
+        <div>
+          <span id="o-pet" className="label">Tu mascota</span>
+          <div role="radiogroup" aria-labelledby="o-pet" onKeyDown={radioKeys} className="grid grid-cols-4 gap-2">
+            {PET_LIST.map((p) => (
+              <button
+                key={p} type="button" role="radio" aria-checked={pet === p} tabIndex={pet === p ? 0 : -1} onClick={() => setPet(p)}
+                className={`flex min-h-[72px] flex-col items-center justify-center gap-0.5 rounded-2xl border text-meta font-semibold ${pet === p ? "border-fg bg-white ring-1 ring-fg" : "border-line bg-white/70"}`}
+              >
+                <Image src={petImg(p, "feliz")} alt="" width={64} height={64} className="h-10 w-10 object-contain" />
+                {PET_NAME[p]}
+              </button>
+            ))}
+          </div>
+        </div>
+        {error && <p role="alert" className="text-body font-semibold text-error">{error}</p>}
         <button disabled={busy} className="min-h-[48px] w-full rounded-full bg-fg text-card text-page disabled:opacity-60">
           {busy ? "Un momento…" : mode === "create" ? "Crear familia" : "Unirme"}
         </button>

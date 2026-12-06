@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { newItem, useNotes, type Note } from "@/lib/notes";
-import { CATEGORY_LABEL, PRIORITY_COLOR, PRIORITY_LABEL } from "@/lib/select";
+import { CATEGORY_LABEL, PRIORITY_LABEL, PRIORITY_TINT } from "@/lib/select";
 import { useNido } from "@/lib/store";
 import type { FamilyEvent } from "@/lib/types";
 import { Avatar } from "./Avatar";
@@ -20,7 +20,10 @@ export function EventDetailSheet({ eventId, onClose }: { eventId: string | null;
 }
 
 function Body({ ev }: { ev: FamilyEvent }) {
-  const { members, messages, currentId, send } = useNido();
+  const members = useNido((s) => s.members);
+  const messages = useNido((s) => s.messages);
+  const currentId = useNido((s) => s.currentId);
+  const send = useNido((s) => s.send);
   const [draft, setDraft] = useState("");
   const end = useRef<HTMLLIElement>(null);
 
@@ -44,7 +47,7 @@ function Body({ ev }: { ev: FamilyEvent }) {
             <Icon name="calendar" size={15} />
             <span className="first-letter:uppercase">{date}</span> · {time}
           </span>
-          <span className="rounded-full px-2.5 py-0.5 text-meta font-semibold text-white" style={{ background: PRIORITY_COLOR[ev.priority] }}>
+          <span className="rounded-full border border-fg/10 px-2.5 py-0.5 text-meta font-semibold text-fg" style={{ background: PRIORITY_TINT[ev.priority] }}>
             {PRIORITY_LABEL[ev.priority]}
           </span>
           <span className="text-meta text-mute">{CATEGORY_LABEL[ev.category]}</span>
@@ -108,7 +111,9 @@ function Body({ ev }: { ev: FamilyEvent }) {
 function NotesBlock({ eventId }: { eventId: string }) {
   const currentId = useNido((s) => s.currentId);
   const all = useNotes((s) => s.notes);
-  const { add, update, toggle } = useNotes();
+  const add = useNotes((s) => s.add);
+  const update = useNotes((s) => s.update);
+  const toggle = useNotes((s) => s.toggle);
   const linked = all.filter((n) => n.eventId === eventId);
   const [text, setText] = useState("");
 
@@ -151,7 +156,7 @@ function NoteBlock({
       <p className="mb-1 text-card">{note.title}</p>
       <ul>
         {note.items.map((i) => (
-          <li key={i.id} className="flex min-h-[40px] items-center gap-2">
+          <li key={i.id} className="flex min-h-[44px] items-center gap-2">
             <button
               type="button" role="checkbox" aria-checked={i.done} aria-label={`Marcar ${i.text}`} onClick={() => onToggle(note.id, i.id)}
               className="relative grid h-6 w-6 shrink-0 place-items-center before:absolute before:-inset-2.5 before:content-['']"
@@ -167,7 +172,7 @@ function NoteBlock({
             />
             <button
               type="button" aria-label="Quitar" onClick={() => onChange(note.id, { items: note.items.filter((x) => x.id !== i.id) })}
-              className="grid min-h-[32px] min-w-[32px] place-items-center rounded-full text-faint"
+              className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-mute"
             >
               <Icon name="close" size={14} />
             </button>

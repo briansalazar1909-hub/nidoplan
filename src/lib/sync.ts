@@ -1,18 +1,17 @@
 import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { toEvent, toFamily, toMember, toMessage, toNote, type Row } from "./cloud";
-import { dateKey } from "./dates";
 import { noteDirty, useNotes, type Note } from "./notes";
 import { useNido } from "./store";
 import { supabase } from "./supabase";
+import type { Member, Pet } from "./types";
 
 const CACHE = "nidoplan:cache:v2";
 let started = false;
 let persisting = false;
 let channel: ReturnType<NonNullable<typeof supabase>["channel"]> | null = null;
 
-// ───────── Respaldo local (demo y lectura sin conexión) ─────────
+// ───────── Respaldo local (modo local y lectura sin conexión) ─────────
 interface Snapshot {
-  day: string;
   family: ReturnType<typeof useNido.getState>["family"];
   members: ReturnType<typeof useNido.getState>["members"];
   events: ReturnType<typeof useNido.getState>["events"];
@@ -44,7 +43,7 @@ function persist(mode: string) {
     t = setTimeout(() => {
       const s = useNido.getState();
       const snap: Snapshot = {
-        day: dateKey(new Date()), family: s.family, members: s.members, events: s.events,
+        family: s.family, members: s.members, events: s.events,
         messages: s.messages, currentId: s.currentId, notes: useNotes.getState().notes,
       };
       try {
@@ -59,16 +58,25 @@ function persist(mode: string) {
 }
 
 // ───────── Arranque ─────────
-/** Demo: caché local del día. Con Supabase: sesión anónima → carga → Realtime. Idempotente. */
+/** Local: caché del dispositivo (vacía = onboarding). Con Supabase: sesión anónima → carga → Realtime. Idempotente. */
 export async function bootstrap() {
   if (started) return;
   started = true;
 
   if (!supabase) {
-    const c = readCache("demo");
-    if (c && c.day === dateKey(new Date())) applySnapshot(c); // los datos de ejemplo son relativos a "hoy"
-    persist("demo");
-    useNido.setState({ status: "ready" });
+    try {
+      localStorage.removeItem(`${CACHE}:demo`); // datos de ejemplo de versiones anteriores
+    } catch {
+      /* almacenamiento bloqueado */
+    }
+    const c = readCache("local");
+    if (c?.family?.id && c.members.length > 0) {
+      applySnapshot(c);
+      useNido.setState({ status: "ready" });
+    } else {
+      useNido.setState({ status: "onboarding" });
+    }
+    persist("local");
     return;
   }
 
@@ -130,14 +138,25 @@ async function loadCloud() {
 }
 
 // ───────── Onboarding ─────────
-export async function createFamily(familyName: string, myName: string, relationship: string) {
-  const r = await supabase!.rpc("create_family", { fam_name: familyName, my_name: myName, my_relationship: relationship });
+export async function createFamily(familyName: string, myName: string, relationship: string, pet: Pet) {
+  if (!supabase) {
+    const id = crypto.randomUUID();
+    const me: Member = { id: crypto.randomUUID(), family_id: id, name: myName, relationship, role: "admin", pet };
+    useNido.setState({
+      family: { id, name: familyName, invite_code: id.replace(/-/g, "").slice(0, 8).toUpperCase() },
+      members: [me], events: [], messages: [], currentId: me.id, status: "ready", syncError: null,
+    });
+    useNotes.setState({ notes: [] });
+    return;
+  }
+  const r = await supabase.rpc("create_family", { fam_name: familyName, my_name: myName, my_relationship: relationship, my_pet: pet });
   if (r.error) throw r.error;
   await loadCloud();
 }
 
-export async function joinFamily(code: string, myName: string, relationship: string) {
-  const r = await supabase!.rpc("join_family", { code, my_name: myName, my_relationship: relationship });
+export async function joinFamily(code: string, myName: string, relationship: string, pet: Pet) {
+  if (!supabase) throw new Error("Unirte con un código requiere la versión conectada (Supabase).");
+  const r = await supabase.rpc("join_family", { code, my_name: myName, my_relationship: relationship, my_pet: pet });
   if (r.error) throw r.error;
   await loadCloud();
 }

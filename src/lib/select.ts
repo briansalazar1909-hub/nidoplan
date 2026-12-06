@@ -18,6 +18,11 @@ export const CATEGORY_LABEL = {
 export const PRIORITY_LABEL = { normal: "Normal", important: "Importante", urgent: "Urgente" } as const;
 
 export const PRIORITY_RANK = { urgent: 0, important: 1, normal: 2 } as const;
+export const PRIORITY_TINT = {
+  normal: "var(--tint-normal)",
+  important: "var(--tint-important)",
+  urgent: "var(--tint-urgent)",
+} as const;
 export const PRIORITY_COLOR = {
   normal: "var(--priority-normal)",
   important: "var(--priority-important)",

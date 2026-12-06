@@ -16,27 +16,6 @@ export type NoteDraft = Pick<Note, "title" | "body" | "items" | "eventId">;
 
 export const newItem = (text = ""): NoteItem => ({ id: crypto.randomUUID(), text, done: false });
 
-const item = (id: string, text: string, done = false): NoteItem => ({ id, text, done });
-const ago = (h: number) => new Date(Date.now() - h * 36e5).toISOString();
-
-/** Notas de ejemplo; los eventos e-1 y e-2 existen en seed.ts. */
-const seedNotes: Note[] = [
-  {
-    id: "n-1", title: "Para la cita", body: "", eventId: "e-2", authorId: "m-mama", ts: ago(5),
-    items: [item("i-1", "Llevar carnet de vacunas"), item("i-2", "Tarjeta del seguro", true), item("i-3", "Botella de agua para Leo")],
-  },
-  {
-    id: "n-2", title: "Tarea", body: "Capítulo 4, ejercicios 1 al 6. Cuaderno rojo.", items: [], eventId: "e-1", authorId: "m-mama", ts: ago(8),
-  },
-  {
-    id: "n-3", title: "Lista del súper", body: "", eventId: null, authorId: "m-papa", ts: ago(26),
-    items: [item("i-4", "Leche"), item("i-5", "Huevos"), item("i-6", "Fruta", true), item("i-7", "Pan integral")],
-  },
-  {
-    id: "n-4", title: "Ideas para el cumple de Leo", body: "Piñata de dinosaurios, pastel de fresa y juegos en el patio.", items: [], eventId: null, authorId: "m-mama", ts: ago(50),
-  },
-];
-
 interface NotesState {
   notes: Note[];
   add: (draft: NoteDraft, authorId: string) => string;
@@ -67,7 +46,7 @@ function saveSoon(id: string) {
 }
 
 export const useNotes = create<NotesState>((set, get) => ({
-  notes: seedNotes,
+  notes: [],
   add: (draft, authorId) => {
     const note: Note = { ...draft, id: crypto.randomUUID(), authorId, ts: new Date().toISOString() };
     set((s) => ({ notes: [note, ...s.notes] }));

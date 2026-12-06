@@ -13,8 +13,8 @@ import { Icon } from "./Icon";
 
 gsap.registerPlugin(useGSAP);
 
-const BURST = ["#E88D67", "#8B7BE8", "#5B9A78", "#E5869A", "#290F0F"];
-const SURFACE = { urgent: "bg-coral", important: "bg-violet", normal: "bg-teal" } as const;
+const BURST = ["var(--color-coral)", "var(--color-violet)", "var(--color-teal)", "var(--color-rose)", "var(--color-fg)"];
+const TINT = { urgent: "bg-tint-urgent", important: "bg-tint-important", normal: "bg-tint-normal" } as const;
 
 function Burst({ id }: { id: number }) {
   if (!id) return null;
@@ -62,13 +62,16 @@ export function EventList({
 
 /** Tarjeta tipo notificación: avatar del responsable, hora, título, actividad y botón de hecho. */
 export function EventCard({ ev, onOpen }: { ev: FamilyEvent; onOpen: (id: string) => void }) {
-  const { members, messages, currentId, complete, approve } = useNido();
+  const members = useNido((s) => s.members);
+  const count = useNido((s) => s.messages.filter((m) => m.event_id === ev.id).length);
+  const currentId = useNido((s) => s.currentId);
+  const complete = useNido((s) => s.complete);
+  const approve = useNido((s) => s.approve);
   const noteCount = useNotes((s) => s.notes.filter((n) => n.eventId === ev.id).length);
   const [burst, setBurst] = useState(0);
 
   const me = members.find((m) => m.id === currentId)!;
   const owner = ev.assign_all ? null : members.find((m) => m.id === ev.assignees[0]);
-  const count = messages.filter((m) => m.event_id === ev.id).length;
   const mine = ev.assign_all || ev.assignees.includes(me.id);
   const done = ev.status === "approved";
   const time = new Date(ev.starts_at).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
@@ -88,7 +91,7 @@ export function EventCard({ ev, onOpen }: { ev: FamilyEvent; onOpen: (id: string
   return (
     <article
       className={`ev-card flex min-h-[72px] items-center gap-3 rounded-[18px] px-3 py-2 shadow-[0_8px_24px_rgba(41,15,15,0.04)] ${
-        done ? "border border-line bg-white/85 text-fg" : `${SURFACE[ev.priority]} text-white`
+        done ? "border border-line bg-white/90 text-fg" : `border border-fg/10 ${TINT[ev.priority]} text-fg`
       }`}
     >
       <button
@@ -99,10 +102,10 @@ export function EventCard({ ev, onOpen }: { ev: FamilyEvent; onOpen: (id: string
         {owner ? <Avatar member={owner} size={40} /> : <TribuAvatar size={40} />}
         <span className="min-w-0">
           <span className={`block truncate text-card ${done ? "line-through opacity-60" : ""}`}>
-            <b className={`mr-1.5 rounded-md px-1.5 py-0.5 tabular-nums ${done ? "bg-fg/[0.07]" : "bg-white/25"}`}>{time}</b>
+            <b className={`mr-1.5 rounded-md px-1.5 py-0.5 tabular-nums ${done ? "bg-fg/[0.07]" : "bg-white/60"}`}>{time}</b>
             {ev.title}
           </span>
-          <span className={`mt-0.5 flex items-center gap-1.5 truncate text-meta ${done ? "text-mute" : "text-white/90"}`}>
+          <span className={`mt-0.5 flex items-center gap-1.5 truncate text-meta ${done ? "text-mute" : "text-ink2"}`}>
             <span className="truncate">{CATEGORY_LABEL[ev.category]}{ev.status === "completed" ? " · En revisión" : ""}</span>
             {count > 0 && <span className="inline-flex shrink-0 items-center gap-1"><Icon name="chat" size={12} /> {count} {count === 1 ? "mensaje" : "mensajes"}</span>}
             {noteCount > 0 && <span className="inline-flex shrink-0 items-center gap-1"><Icon name="note" size={12} /> Nota adjunta</span>}
@@ -116,7 +119,7 @@ export function EventCard({ ev, onOpen }: { ev: FamilyEvent; onOpen: (id: string
           whileTap={interactive ? { scale: 0.88 } : undefined} onClick={check} disabled={!interactive && !done}
           aria-label={label} aria-pressed={done || ev.status === "completed"}
           className={`relative grid h-9 w-9 place-items-center rounded-full before:absolute before:-inset-1 before:content-[''] ${
-            done ? "bg-success text-white" : ev.status === "completed" ? "bg-white text-fg" : "bg-white/[0.22] text-white"
+            done ? "bg-success text-white" : ev.status === "completed" ? "bg-white text-fg ring-1 ring-fg/15" : "bg-white/60 text-fg ring-1 ring-fg/15"
           } ${!interactive && !done && ev.status === "pending" ? "opacity-50" : ""}`}
         >
           <Icon name="check" size={17} stroke={2.2} />

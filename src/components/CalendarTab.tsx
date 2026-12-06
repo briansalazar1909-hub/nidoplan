@@ -10,7 +10,10 @@ import { Icon } from "./Icon";
 
 /** Tab Calendario: mes limpio (lunes a domingo) + tarjetas del día seleccionado. */
 export function CalendarTab({ onOpen }: { onOpen: (id: string) => void }) {
-  const { events, filterId, selectedDate, setDate } = useNido();
+  const events = useNido((s) => s.events);
+  const filterId = useNido((s) => s.filterId);
+  const selectedDate = useNido((s) => s.selectedDate);
+  const setDate = useNido((s) => s.setDate);
   const sel = fromKey(selectedDate);
   const [view, setView] = useState({ y: sel.getFullYear(), m: sel.getMonth() });
   const todayKey = dateKey(new Date());
@@ -59,8 +62,10 @@ export function CalendarTab({ onOpen }: { onOpen: (id: string) => void }) {
         <div className="grid grid-cols-7 text-center text-meta text-mute" aria-hidden>
           {WEEKDAYS.map((w) => <span key={w} className="py-1">{w}</span>)}
         </div>
-        <div className="grid grid-cols-7" role="grid" aria-label={monthName}>
-          {grid.map((d) => {
+        <div role="grid" aria-label={monthName}>
+          {Array.from({ length: rows }, (_, w) => (
+            <div key={w} role="row" className="grid grid-cols-7">
+          {grid.slice(w * 7, w * 7 + 7).map((d) => {
             const k = dateKey(d);
             const inMonth = d.getMonth() === view.m;
             const on = k === selectedDate;
@@ -85,6 +90,8 @@ export function CalendarTab({ onOpen }: { onOpen: (id: string) => void }) {
               </button>
             );
           })}
+            </div>
+          ))}
         </div>
       </div>
 

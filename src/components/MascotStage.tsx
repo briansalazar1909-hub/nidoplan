@@ -23,7 +23,8 @@ const POSE: Record<Pet, Record<"busy" | "done" | "free", Pose>> = {
 
 // Loops de video ausentes (404): se recuerda para caer al PNG animado sin reintentar.
 const NO_LOOP = new Set<string>();
-const SPARKS = ["#E5869A", "#8B7BE8", "#E9B44C"];
+const SPARKS = ["var(--color-rose)", "var(--color-violet)", "var(--color-sun)"];
+const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 interface View {
   who: string;
@@ -37,7 +38,10 @@ interface View {
 
 /** Tarjeta hero: mascota con física orgánica, sombra de contacto y transición entre miembros. */
 export function MascotStage() {
-  const { members, events, currentId, filterId } = useNido();
+  const members = useNido((s) => s.members);
+  const events = useNido((s) => s.events);
+  const currentId = useNido((s) => s.currentId);
+  const filterId = useNido((s) => s.filterId);
   const root = useRef<HTMLElement>(null);
   const enter = useRef<HTMLDivElement>(null);
   const sway = useRef<HTMLDivElement>(null);
@@ -82,30 +86,39 @@ export function MascotStage() {
     if (shown.who === target.who) return;
     gsap.killTweensOf([enter.current, text.current]);
     gsap.to([enter.current, text.current], {
-      opacity: 0, y: 10, scale: 0.9, duration: 0.2, ease: "power2.in",
+      ...(reduced() ? { opacity: 0, duration: 0.1 } : { opacity: 0, y: 10, scale: 0.9, duration: 0.2, ease: "power2.in" }),
       onComplete: () => setShown(target),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target.who]);
 
-  // Entrada con rebote suave + respiración/balanceo anclados a la base + sombra inversa
+  // Entrada con rebote suave + respiración/balanceo anclados a la base + sombra inversa.
+  // Con prefers-reduced-motion la mascota queda estática (solo un fade corto).
   useGSAP(
     () => {
       const tribu = view.all;
       const items = tribu ? [enter.current, shadow.current] : [enter.current];
-      gsap.fromTo(
-        items,
-        { opacity: 0, y: 16, scale: 0.86 },
-        { opacity: 1, y: 0, scale: 1, duration: 0.38, ease: "back.out(1.7)", stagger: tribu ? 0.12 : 0, overwrite: "auto" },
-      );
-      gsap.set([sway.current, bob.current], { transformOrigin: "50% 85%" });
-      gsap.to(bob.current, { y: tribu ? -5 : -7, duration: tribu ? 3 : 2.4, ease: "sine.inOut", repeat: -1, yoyo: true });
-      gsap.to(sway.current, { rotation: tribu ? 1 : 1.6, duration: tribu ? 4 : 3.1, ease: "sine.inOut", repeat: -1, yoyo: true });
-      gsap.fromTo(
-        shadow.current,
-        { scaleX: 1, opacity: 0.85 },
-        { scaleX: 0.86, opacity: 0.5, duration: tribu ? 3 : 2.4, ease: "sine.inOut", repeat: -1, yoyo: true },
-      );
+      const mm = gsap.matchMedia();
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.fromTo(
+          items,
+          { opacity: 0, y: 16, scale: 0.86 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.38, ease: "back.out(1.7)", stagger: tribu ? 0.12 : 0, overwrite: "auto" },
+        );
+        gsap.set([sway.current, bob.current], { transformOrigin: "50% 85%" });
+        gsap.to(bob.current, { y: tribu ? -5 : -7, duration: tribu ? 3 : 2.4, ease: "sine.inOut", repeat: -1, yoyo: true });
+        gsap.to(sway.current, { rotation: tribu ? 1 : 1.6, duration: tribu ? 4 : 3.1, ease: "sine.inOut", repeat: -1, yoyo: true });
+        gsap.fromTo(
+          shadow.current,
+          { scaleX: 1, opacity: 0.85 },
+          { scaleX: 0.86, opacity: 0.5, duration: tribu ? 3 : 2.4, ease: "sine.inOut", repeat: -1, yoyo: true },
+        );
+      });
+      mm.add("(prefers-reduced-motion: reduce)", () => {
+        gsap.fromTo(items, { opacity: 0 }, { opacity: 1, duration: 0.2, overwrite: "auto" });
+        gsap.set(shadow.current, { opacity: 0.7 });
+      });
+      return () => mm.revert();
     },
     { scope: root, dependencies: [view.who] },
   );
@@ -113,13 +126,14 @@ export function MascotStage() {
   // Texto de estado: fade + slide sutil
   useGSAP(
     () => {
-      gsap.fromTo(text.current, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.25, ease: "power2.out", overwrite: "auto" });
+      gsap.fromTo(text.current, reduced() ? { opacity: 0 } : { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.25, ease: "power2.out", overwrite: "auto" });
     },
     { scope: root, dependencies: [view.who, view.summary] },
   );
 
   // Toque: anticipación → salto con inclinación → aterrizaje elástico + destellos
   function onTap() {
+    if (reduced()) return;
     gsap.killTweensOf(tap.current);
     gsap.set(tap.current, { transformOrigin: "50% 100%" });
     gsap
@@ -153,7 +167,7 @@ export function MascotStage() {
     >
       <span
         aria-hidden className="absolute left-1/2 top-3 h-[210px] w-[250px] -translate-x-1/2 rounded-full opacity-60 blur-2xl"
-        style={{ background: view.all ? "#F1E9D2" : PET_TINT[view.pet] }}
+        style={{ background: view.all ? "var(--color-sand)" : PET_TINT[view.pet] }}
       />
       <div className="relative">
         <div ref={enter}>
@@ -183,7 +197,7 @@ export function MascotStage() {
           </span>
         ))}
       </div>
-      <span ref={shadow} aria-hidden className="-mt-1 h-3 w-[130px] rounded-full bg-[#290F0F]/10 blur-md" />
+      <span ref={shadow} aria-hidden className="-mt-1 h-3 w-[130px] rounded-full bg-fg/10 blur-md" />
 
       <div ref={text}>
         <h2 className="mt-3 text-screen">{view.name}</h2>
