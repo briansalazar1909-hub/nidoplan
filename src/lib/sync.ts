@@ -57,6 +57,11 @@ function persist(mode: string) {
   useNotes.subscribe(save);
 }
 
+/** Mensaje legible de cualquier error (los de PostgREST no son instancias de Error). */
+export function errText(e: unknown): string {
+  return (e as { message?: string } | null)?.message || JSON.stringify(e);
+}
+
 // ───────── Arranque ─────────
 /** Local: caché del dispositivo (vacía = onboarding). Con Supabase: sesión anónima → carga → Realtime. Idempotente. */
 export async function bootstrap() {
@@ -80,21 +85,26 @@ export async function bootstrap() {
     return;
   }
 
+  let step = "getSession";
   try {
-    const { data } = await supabase.auth.getSession();
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
     if (!data.session) {
+      step = "signInAnonymously";
       const r = await supabase.auth.signInAnonymously();
       if (r.error) throw r.error;
     }
+    step = "consulta";
     await loadCloud();
   } catch (e) {
+    const errorDetail = `${step}: ${errText(e)}`;
     const c = readCache("cloud");
     if (c) {
       applySnapshot(c);
       persist("cloud");
-      useNido.setState({ status: "ready", syncError: "Sin conexión: mostrando los últimos datos guardados." });
+      useNido.setState({ status: "ready", syncError: `Sin conexión: mostrando los últimos datos guardados. (${errorDetail})` });
     } else {
-      useNido.setState({ status: "error", syncError: e instanceof Error ? e.message : "No se pudo conectar" });
+      useNido.setState({ status: "error", syncError: "No se pudo conectar", errorDetail });
     }
   }
 }
@@ -106,7 +116,7 @@ async function loadCloud() {
   if (!uid) throw new Error("Sin sesión");
 
   const mine = await sb.from("family_members").select("*").eq("user_id", uid).limit(1).maybeSingle();
-  if (mine.error) throw mine.error;
+  if (mine.error) throw new Error(`family_members: ${mine.error.message}`);
   if (!mine.data) {
     useNido.setState({ status: "onboarding" });
     return;
@@ -121,7 +131,8 @@ async function loadCloud() {
     sb.from("event_messages").select("*").order("created_at"), // RLS limita a mi familia
     sb.from("notes").select("*").eq("family_id", fid).order("created_at", { ascending: false }),
   ]);
-  for (const r of [fam, mem, ev, msg, nt]) if (r.error) throw r.error;
+  for (const [table, r] of Object.entries({ families: fam, family_members: mem, events: ev, event_messages: msg, notes: nt }))
+    if (r.error) throw new Error(`${table}: ${r.error.message}`);
 
   useNido.setState({
     family: toFamily(fam.data as Row),
@@ -159,6 +170,19 @@ export async function joinFamily(code: string, myName: string, relationship: str
   const r = await supabase.rpc("join_family", { code, my_name: myName, my_relationship: relationship, my_pet: pet });
   if (r.error) throw r.error;
   await loadCloud();
+}
+
+// ───────── Salir de la familia ─────────
+/** Salir (borra mi perfil) o eliminar la familia; limpia la caché y vuelve a la bienvenida. */
+export async function exitFamily(action: "leave_family" | "delete_family") {
+  if (supabase) {
+    const r = await supabase.rpc(action, { fid: useNido.getState().family.id });
+    if (r.error) throw r.error;
+    if (channel) void supabase.removeChannel(channel);
+  }
+  // La sesión anónima se conserva; solo se borran los datos guardados de la app.
+  Object.keys(localStorage).filter((k) => k.startsWith("nidoplan:")).forEach((k) => localStorage.removeItem(k));
+  window.location.replace("/"); // recarga: estado en memoria vacío y sin ?join=
 }
 
 // ───────── Realtime ─────────

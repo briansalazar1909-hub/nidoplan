@@ -22,6 +22,7 @@ interface NidoState {
   mode: "local" | "cloud"; // cloud = Supabase configurado; local = sin variables, solo este dispositivo
   status: AppStatus;
   syncError: string | null;
+  errorDetail: string | null; // mensaje real del fallo de arranque
   filterId: string; // "all" | Member.id
   selectedDate: string; // YYYY-MM-DD
   setFilter: (id: string) => void;
@@ -50,6 +51,7 @@ export const useNido = create<NidoState>((set, get) => ({
   mode: supabase ? "cloud" : "local",
   status: "loading",
   syncError: null,
+  errorDetail: null,
   family: { id: "", name: "", invite_code: "" }, // vacío hasta el onboarding
   members: [],
   events: [],

@@ -5,13 +5,14 @@ import { useState } from "react";
 import { PET_LIST, PET_NAME, petImg } from "@/lib/mood";
 import { radioKeys } from "@/lib/roving";
 import type { Pet } from "@/lib/types";
-import { createFamily, joinFamily } from "@/lib/sync";
+import { createFamily, errText, joinFamily } from "@/lib/sync";
 import { useNido } from "@/lib/store";
 
 /** Pantallas previas a la app con Supabase: cargando, error o crear/unirse a una familia. */
 export function Gate() {
   const status = useNido((s) => s.status);
   const syncError = useNido((s) => s.syncError);
+  const errorDetail = useNido((s) => s.errorDetail);
 
   if (status === "onboarding") return <Onboarding />;
   return (
@@ -22,6 +23,7 @@ export function Gate() {
           <>
             <h1 className="mt-4 text-block">No pudimos conectar</h1>
             <p role="alert" className="mt-1 text-body text-mute">{syncError}</p>
+            {errorDetail && <p className="mt-2 select-text break-words rounded-2xl bg-white/90 px-3 py-2 text-meta text-error">{errorDetail}</p>}
             <button onClick={() => window.location.reload()} className="mt-4 min-h-tap rounded-full bg-fg px-6 text-card text-page">Reintentar</button>
           </>
         ) : (
@@ -53,7 +55,7 @@ function Onboarding() {
       if (mode === "create") await createFamily(fam.trim(), name.trim(), rel.trim() || "familiar", pet);
       else await joinFamily(join.trim(), name.trim(), rel.trim() || "familiar", pet);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo completar.");
+      setError(errText(err));
       setBusy(false);
     }
   }

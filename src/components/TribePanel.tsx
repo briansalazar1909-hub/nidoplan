@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useState } from "react";
 import { useNido } from "@/lib/store";
+import { errText, exitFamily } from "@/lib/sync";
 import { Avatar } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
 
@@ -22,6 +23,64 @@ const STEPS: Record<Platform, { icon: IconName; title: string; hint: string }[]>
     { icon: "heart", title: "Abre la app y acepta avisos", hint: "Así recibirás recordatorios de eventos." },
   ],
 };
+
+const EXITS = {
+  leave_family: {
+    label: "Salir de esta familia / Eliminar mi perfil",
+    warn: "Se borran tu perfil, tus notas y tus mensajes. Si nadie más tiene cuenta, se borra toda la familia.",
+  },
+  delete_family: {
+    label: "Eliminar grupo familiar",
+    warn: "Se borra la familia para todos: perfiles, eventos, mensajes y notas. No se puede deshacer.",
+  },
+} as const;
+
+/** Acciones destructivas con confirmación en línea. */
+function ExitZone({ isAdmin }: { isAdmin: boolean }) {
+  const mode = useNido((s) => s.mode);
+  const [asking, setAsking] = useState<keyof typeof EXITS | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function confirm(action: keyof typeof EXITS) {
+    setBusy(true);
+    setError("");
+    try {
+      await exitFamily(action);
+    } catch (e) {
+      setError(errText(e));
+      setBusy(false);
+    }
+  }
+
+  const actions = isAdmin ? (["leave_family", "delete_family"] as const) : (["leave_family"] as const);
+  return (
+    <div className="space-y-2 border-t border-line pt-4">
+      {actions.map((a) =>
+        asking === a ? (
+          <div key={a} role="alertdialog" aria-label={EXITS[a].label} className="glass p-3">
+            <p className="text-body">
+              {mode === "local" ? "Se borran todos los datos de NidoPlan en este dispositivo." : EXITS[a].warn}
+            </p>
+            <div className="mt-2 flex gap-2">
+              <button disabled={busy} onClick={() => confirm(a)} className="min-h-tap flex-1 rounded-full bg-error text-body font-semibold text-white disabled:opacity-60">
+                {busy ? "Un momento…" : "Sí, eliminar"}
+              </button>
+              <button disabled={busy} onClick={() => setAsking(null)} className="min-h-tap flex-1 rounded-full bg-fg/[0.07] text-body font-semibold">
+                Cancelar
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button key={a} onClick={() => { setAsking(a); setError(""); }} className="min-h-tap w-full rounded-full border border-error/30 px-4 text-body font-semibold text-error">
+            {EXITS[a].label}
+          </button>
+        ),
+      )}
+      {error && <p role="alert" className="text-meta font-semibold text-error">{error}</p>}
+    </div>
+  );
+}
 
 export function TribePanel({ onProfile }: { onProfile: (t: "new" | string) => void }) {
   const family = useNido((s) => s.family);
@@ -162,6 +221,8 @@ export function TribePanel({ onProfile }: { onProfile: (t: "new" | string) => vo
         </ul>
         {mode === "local" && <p className="mt-2 text-meta text-mute">Usando la app como {members.find((m) => m.id === currentId)?.name}.</p>}
       </div>
+
+      <ExitZone isAdmin={members.find((m) => m.id === currentId)?.role === "admin"} />
     </div>
   );
 }
