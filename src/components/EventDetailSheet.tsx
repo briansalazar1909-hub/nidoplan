@@ -9,7 +9,7 @@ import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
 
-/** Detalle de evento: cabecera, notas/checklist editables y chat entre participantes. */
+/** Detalle de evento: cabecera, notas/checklist editables y chat de la familia. */
 export function EventDetailSheet({
   eventId, onClose, onEdit,
 }: { eventId: string | null; onClose: () => void; onEdit: (id: string) => void }) {
@@ -32,7 +32,6 @@ function Body({ ev, onClose, onEdit }: { ev: FamilyEvent; onClose: () => void; o
   const end = useRef<HTMLLIElement>(null);
 
   const who = ev.assign_all ? members : members.filter((m) => ev.assignees.includes(m.id));
-  const allowed = ev.assign_all || ev.assignees.includes(currentId);
   const thread = messages.filter((m) => m.event_id === ev.id);
   const when = new Date(ev.starts_at);
   const date = when.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
@@ -95,7 +94,7 @@ function Body({ ev, onClose, onEdit }: { ev: FamilyEvent; onClose: () => void; o
 
       {/* Chat */}
       <section aria-label="Chat del evento">
-        <h3 className="label">Chat · {who.length} participantes</h3>
+        <h3 className="label">Chat familiar</h3>
         <ul className="flex max-h-[34dvh] min-h-[96px] flex-col gap-2.5 overflow-y-auto pb-1" aria-live="polite">
           {thread.length === 0 && <li className="py-5 text-center text-body text-mute">Aún no hay mensajes. ¡Rompe el hielo!</li>}
           {thread.map((m) => {
@@ -117,22 +116,16 @@ function Body({ ev, onClose, onEdit }: { ev: FamilyEvent; onClose: () => void; o
           <li ref={end} aria-hidden />
         </ul>
 
-        {allowed ? (
-          <form
-            className="mt-2 flex gap-2"
-            onSubmit={(e) => { e.preventDefault(); if (draft.trim()) send(ev.id, draft); setDraft(""); }}
-          >
-            <label htmlFor="chat-msg" className="sr-only">Mensaje</label>
-            <input id="chat-msg" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Escribe un mensaje…" className="field flex-1 !rounded-full" />
-            <button aria-label="Enviar" className="grid min-h-tap min-w-tap place-items-center rounded-full bg-fg text-page">
-              <Icon name="send" size={18} />
-            </button>
-          </form>
-        ) : (
-          <p className="mt-2 flex items-center gap-2 rounded-2xl bg-fg/[0.05] p-3 text-body text-mute">
-            <Icon name="lock" size={16} /> El chat es solo para los participantes.
-          </p>
-        )}
+        <form
+          className="mt-2 flex gap-2"
+          onSubmit={(e) => { e.preventDefault(); if (draft.trim()) send(ev.id, draft); setDraft(""); }}
+        >
+          <label htmlFor="chat-msg" className="sr-only">Mensaje</label>
+          <input id="chat-msg" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Escribe un mensaje…" className="field flex-1 !rounded-full" />
+          <button aria-label="Enviar" className="grid min-h-tap min-w-tap place-items-center rounded-full bg-fg text-page">
+            <Icon name="send" size={18} />
+          </button>
+        </form>
       </section>
     </div>
   );
