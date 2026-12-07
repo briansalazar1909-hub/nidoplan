@@ -31,6 +31,7 @@ export const toEvent = (r: Row): FamilyEvent => ({
   assign_all: r.assign_all as boolean,
   assignees: (r.assignees as string[]) ?? [],
   status: r.status as FamilyEvent["status"],
+  created_by: (r.created_by as string | null) ?? null,
 });
 export const toMessage = (r: Row): EventMessage => ({
   id: r.id as string,

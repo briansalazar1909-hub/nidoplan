@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { newItem, unlinkNotes, useNotes, type Note } from "@/lib/notes";
-import { CATEGORY_LABEL, PRIORITY_LABEL, PRIORITY_TINT } from "@/lib/select";
+import { canManageEvent, CATEGORY_LABEL, PRIORITY_LABEL, PRIORITY_TINT } from "@/lib/select";
 import { useNido } from "@/lib/store";
 import type { FamilyEvent } from "@/lib/types";
 import { Avatar } from "./Avatar";
@@ -32,6 +32,7 @@ function Body({ ev, onClose, onEdit }: { ev: FamilyEvent; onClose: () => void; o
   const end = useRef<HTMLLIElement>(null);
 
   const who = ev.assign_all ? members : members.filter((m) => ev.assignees.includes(m.id));
+  const canManage = canManageEvent(ev, members.find((m) => m.id === currentId));
   const thread = messages.filter((m) => m.event_id === ev.id);
   const when = new Date(ev.starts_at);
   const date = when.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
@@ -63,7 +64,7 @@ function Body({ ev, onClose, onEdit }: { ev: FamilyEvent; onClose: () => void; o
         </div>
       </div>
 
-      {asking ? (
+      {!canManage ? null : asking ? (
         <div role="alertdialog" aria-label="Eliminar evento" className="glass p-3">
           <p className="text-body font-semibold">¿Eliminar este evento?</p>
           <p className="text-meta text-mute">Se borra su chat. Las notas se conservan sin vínculo.</p>
@@ -116,6 +117,7 @@ function Body({ ev, onClose, onEdit }: { ev: FamilyEvent; onClose: () => void; o
           <li ref={end} aria-hidden />
         </ul>
 
+        {canManage ? (
         <form
           className="mt-2 flex gap-2"
           onSubmit={(e) => { e.preventDefault(); if (draft.trim()) send(ev.id, draft); setDraft(""); }}
@@ -126,6 +128,11 @@ function Body({ ev, onClose, onEdit }: { ev: FamilyEvent; onClose: () => void; o
             <Icon name="send" size={18} />
           </button>
         </form>
+        ) : (
+          <p className="mt-2 flex items-center gap-2 rounded-2xl bg-fg/[0.05] p-3 text-meta text-mute">
+            <Icon name="lock" size={15} className="shrink-0" /> Solo el creador y los involucrados en este compromiso pueden comentar.
+          </p>
+        )}
       </section>
     </div>
   );

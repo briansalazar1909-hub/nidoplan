@@ -1,4 +1,4 @@
-import type { FamilyEvent } from "./types";
+import type { FamilyEvent, Member } from "./types";
 
 /** Eventos visibles para un filtro familiar ("all" o Member.id). */
 export function filterEvents(events: FamilyEvent[], filterId: string): FamilyEvent[] {
@@ -28,3 +28,9 @@ export const PRIORITY_COLOR = {
   important: "var(--priority-important)",
   urgent: "var(--priority-urgent)",
 } as const;
+
+/** Editar, completar, aprobar, eliminar y comentar: solo el creador y los involucrados (igual que las RLS). */
+export function canManageEvent(event: FamilyEvent, currentMember: Member | undefined): boolean {
+  if (!currentMember) return false;
+  return event.assign_all || event.created_by === currentMember.id || event.assignees.includes(currentMember.id);
+}

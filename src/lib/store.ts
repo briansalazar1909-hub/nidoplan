@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { cloud, run } from "./cloud";
 import { dateKey } from "./dates";
+import { canManageEvent } from "./select";
 import { supabase } from "./supabase";
 import type { Category, EventMessage, Family, FamilyEvent, Member, Priority } from "./types";
 
@@ -42,6 +43,12 @@ interface NidoState {
   send: (eventId: string, body: string) => void;
 }
 
+/** ¿El perfil activo puede gestionar este evento? */
+const may = (s: NidoState, id: string) => {
+  const ev = s.events.find((e) => e.id === id);
+  return !!ev && canManageEvent(ev, s.members.find((m) => m.id === s.currentId));
+};
+
 const fail = (message: string) => useNido.setState({ syncError: message });
 
 /**
@@ -68,19 +75,21 @@ export const useNido = create<NidoState>((set, get) => ({
 
   addEvent: (e) => {
     const s = get();
-    const ev: FamilyEvent = { ...e, id: crypto.randomUUID(), family_id: s.family.id, status: "pending" };
+    const ev: FamilyEvent = { ...e, id: crypto.randomUUID(), family_id: s.family.id, status: "pending", created_by: s.currentId };
     set({ events: [...s.events, ev] });
     if (s.mode === "cloud") run(cloud.insertEvent(ev, s.currentId), fail);
   },
 
   updateEvent: (id, e) => {
     const s = get();
+    if (!may(s, id)) return;
     set({ events: s.events.map((x) => (x.id === id ? { ...x, ...e } : x)) });
     if (s.mode === "cloud") run(cloud.updateEvent(id, e), fail);
   },
 
   removeEvent: (id) => {
     const s = get();
+    if (!may(s, id)) return;
     set({ events: s.events.filter((x) => x.id !== id), messages: s.messages.filter((m) => m.event_id !== id) });
     if (s.mode === "cloud") run(cloud.deleteEvent(id), fail);
   },
@@ -103,7 +112,7 @@ export const useNido = create<NidoState>((set, get) => ({
   complete: (eventId) => {
     const s = get();
     const ev = s.events.find((e) => e.id === eventId);
-    if (!ev || ev.status !== "pending") return;
+    if (!ev || ev.status !== "pending" || !may(s, eventId)) return;
     set({ events: s.events.map((e) => (e.id === eventId ? { ...e, status: "completed" } : e)) });
     if (s.mode === "cloud") run(cloud.setStatus(eventId, "completed"), fail);
   },
@@ -111,7 +120,7 @@ export const useNido = create<NidoState>((set, get) => ({
   approve: (eventId) => {
     const s = get();
     const ev = s.events.find((e) => e.id === eventId);
-    if (!ev || ev.status === "approved") return;
+    if (!ev || ev.status === "approved" || !may(s, eventId)) return;
     set({ events: s.events.map((e) => (e.id === eventId ? { ...e, status: "approved" } : e)) });
     if (s.mode === "cloud") run(cloud.setStatus(eventId, "approved"), fail);
   },
@@ -120,6 +129,7 @@ export const useNido = create<NidoState>((set, get) => ({
     const text = body.trim();
     if (!text) return;
     const s = get();
+    if (!may(s, eventId)) return;
     const msg: EventMessage = {
       id: crypto.randomUUID(), event_id: eventId, author_id: s.currentId, body: text, created_at: new Date().toISOString(),
     };

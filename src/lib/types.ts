@@ -29,6 +29,7 @@ export interface FamilyEvent {
   category: Category;
   priority: Priority;
   assign_all: boolean;
+  created_by?: string | null; // Member.id que lo creó
   assignees: string[]; // Member.id
   status: EventStatus;
 }

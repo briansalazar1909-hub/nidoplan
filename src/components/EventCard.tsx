@@ -5,7 +5,7 @@ import gsap from "gsap";
 import { motion } from "framer-motion";
 import { useRef, useState } from "react";
 import { useNotes } from "@/lib/notes";
-import { CATEGORY_LABEL } from "@/lib/select";
+import { canManageEvent, CATEGORY_LABEL } from "@/lib/select";
 import { useNido } from "@/lib/store";
 import type { FamilyEvent } from "@/lib/types";
 import { Avatar, TribuAvatar } from "./Avatar";
@@ -64,6 +64,7 @@ export function EventList({
 export function EventCard({ ev, onOpen }: { ev: FamilyEvent; onOpen: (id: string) => void }) {
   const members = useNido((s) => s.members);
   const count = useNido((s) => s.messages.filter((m) => m.event_id === ev.id).length);
+  const me = useNido((s) => s.members.find((m) => m.id === s.currentId));
   const complete = useNido((s) => s.complete);
   const approve = useNido((s) => s.approve);
   const noteCount = useNotes((s) => s.notes.filter((n) => n.eventId === ev.id).length);
@@ -110,6 +111,7 @@ export function EventCard({ ev, onOpen }: { ev: FamilyEvent; onOpen: (id: string
         </span>
       </button>
 
+      {canManageEvent(ev, me) && (
       <span className="relative shrink-0">
         <Burst id={burst} />
         <motion.button
@@ -122,6 +124,7 @@ export function EventCard({ ev, onOpen }: { ev: FamilyEvent; onOpen: (id: string
           <Icon name="check" size={17} stroke={2.2} />
         </motion.button>
       </span>
+      )}
     </article>
   );
 }

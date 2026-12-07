@@ -21,6 +21,7 @@ export function CreateEventSheet({ open, onClose, eventId }: { open: boolean; on
 function EventForm({ event, onClose }: { event?: FamilyEvent; onClose: () => void }) {
   const members = useNido((s) => s.members);
   const selectedDate = useNido((s) => s.selectedDate);
+  const currentId = useNido((s) => s.currentId);
   const addEvent = useNido((s) => s.addEvent);
   const updateEvent = useNido((s) => s.updateEvent);
   const start = event ? new Date(event.starts_at) : null;
@@ -28,8 +29,8 @@ function EventForm({ event, onClose }: { event?: FamilyEvent; onClose: () => voi
   const [title, setTitle] = useState(event?.title ?? "");
   const [day, setDay] = useState(start ? dateKey(start) : selectedDate);
   const [time, setTime] = useState(start ? start.toTimeString().slice(0, 5) : "17:00");
-  const [all, setAll] = useState(event?.assign_all ?? true);
-  const [picked, setPicked] = useState<string[]>(event?.assignees ?? []);
+  const [all, setAll] = useState(event?.assign_all ?? false);
+  const [picked, setPicked] = useState<string[]>(event?.assignees ?? [currentId]);
   const [category, setCategory] = useState<Category>(event?.category ?? "home");
   const [priority, setPriority] = useState<Priority>(event?.priority ?? "normal");
   const [error, setError] = useState("");
@@ -37,13 +38,13 @@ function EventForm({ event, onClose }: { event?: FamilyEvent; onClose: () => voi
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim()) return setError("Escribe un título.");
-    if (!all && picked.length === 0) return setError("Elige a quién se asigna.");
     const [h, m] = time.split(":").map(Number);
     const d = fromKey(day);
     d.setHours(h || 0, m || 0, 0, 0);
     const data = {
       title: title.trim(), starts_at: d.toISOString(), category, priority,
-      assign_all: all, assignees: all ? [] : picked,
+      assign_all: all, // sin selección, queda su creador
+      assignees: all ? [] : picked.length ? picked : [event?.created_by ?? currentId],
     };
     if (event) updateEvent(event.id, data);
     else addEvent(data);
@@ -68,7 +69,7 @@ function EventForm({ event, onClose }: { event?: FamilyEvent; onClose: () => voi
           </div>
 
           <fieldset>
-            <legend className="label">Asignar a</legend>
+            <legend className="label">Involucrados (pueden editar y comentar)</legend>
             <div className="flex flex-wrap gap-2">
               <Pill on={all} onClick={() => setAll(true)}>Todos</Pill>
               {members.map((m) => (

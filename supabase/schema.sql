@@ -50,8 +50,7 @@ create table events (
   assignees   uuid[] not null default '{}',          -- family_members.id
   status      event_status not null default 'pending',
   created_by  uuid references family_members(id) on delete set null,
-  created_at  timestamptz not null default now(),
-  check (assign_all or cardinality(assignees) > 0)
+  created_at  timestamptz not null default now()
 );
 create index on events (family_id, starts_at);
 
@@ -96,6 +95,12 @@ $$;
 create or replace function my_member_id(fid uuid) returns uuid
 language sql stable security definer set search_path = public as $$
   select id from family_members where family_id = fid and user_id = auth.uid();
+$$;
+
+create or replace function can_manage_event(fid uuid, creator uuid, everyone boolean, involved uuid[])
+returns boolean language sql stable security definer set search_path = public as $$
+  select my_member_id(fid) is not null
+     and coalesce(everyone or my_member_id(fid) = creator or my_member_id(fid) = any (involved), false);
 $$;
 
 -- ───────── RPC: crear / unirse a familia ─────────
@@ -143,7 +148,6 @@ language plpgsql security definer set search_path = public as $$
 declare me uuid := my_member_id(fid);
 begin
   if me is null then raise exception 'No perteneces a esta familia'; end if;
-  perform set_config('nido.cleanup', 'on', true);
 
   if not exists (select 1 from family_members where family_id = fid and id <> me and user_id is not null) then
     delete from notes where family_id = fid;
@@ -164,7 +168,7 @@ begin
   update events set created_by = null where created_by = me;
   update events
      set assignees = array_remove(assignees, me),
-         assign_all = assign_all or cardinality(array_remove(assignees, me)) = 0
+         assign_all = assign_all or (created_by is null and cardinality(array_remove(assignees, me)) = 0)
    where family_id = fid and me = any (assignees);
   delete from family_members where id = me;
 end $$;
@@ -190,24 +194,38 @@ begin
   update events set created_by = null where created_by = p_member_id;
   update events
      set assignees = array_remove(assignees, p_member_id),
-         assign_all = assign_all or cardinality(array_remove(assignees, p_member_id)) = 0
+         assign_all = assign_all or (created_by is null and cardinality(array_remove(assignees, p_member_id)) = 0)
    where family_id = fid and p_member_id = any (assignees);
-  delete from family_members where id = p_member_id; -- arrastra sus mensajes
+  delete from family_members where id = p_member_id;
 end $$;
 
 revoke execute on function remove_member(uuid) from public, anon;
 grant execute on function remove_member(uuid) to authenticated;
 
 -- ───────── Guardas (triggers) ─────────
--- La guarda ya no distingue roles: solo impide mover un evento a otra familia.
+-- Ni la familia ni el creador cambian (created_by solo puede quedar null al irse esa persona).
 create or replace function events_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if new.family_id <> old.family_id then
     raise exception 'No se puede cambiar la familia del evento';
   end if;
+  if new.created_by is not null and new.created_by is distinct from old.created_by then
+    raise exception 'No se puede cambiar el creador del evento';
+  end if;
   return new;
 end $$;
+-- El creador lo fija el servidor (no se puede suplantar).
+create or replace function events_set_creator() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null then new.created_by := my_member_id(new.family_id); end if;
+  return new;
+end $$;
+drop trigger if exists trg_events_creator on events;
+create trigger trg_events_creator before insert on events
+  for each row execute function events_set_creator();
+
 create trigger trg_events_guard before update on events
   for each row execute function events_guard();
 
@@ -249,17 +267,22 @@ create policy members_select on family_members for select using (is_family_membe
 create policy members_admin_write on family_members for all
   using (is_family_admin(family_id)) with check (is_family_admin(family_id));
 
--- events: cualquier miembro de la familia crea, edita, aprueba, completa y borra
-create policy events_member_all on events for all
-  using (is_family_member(family_id)) with check (is_family_member(family_id));
+-- events: la familia lee y crea; solo creador e involucrados editan y borran
+create policy events_insert on events for insert with check (is_family_member(family_id));
+create policy events_update on events for update
+  using (can_manage_event(family_id, created_by, assign_all, assignees))
+  with check (is_family_member(family_id)); -- permite quitarse a uno mismo de los involucrados
+create policy events_delete on events for delete
+  using (can_manage_event(family_id, created_by, assign_all, assignees));
 
 -- event_messages: lectura para la familia; escribe solo como uno mismo
 create policy msgs_select on event_messages for select using (
   exists (select 1 from events e where e.id = event_id and is_family_member(e.family_id)));
 create policy msgs_insert on event_messages for insert with check (
   exists (select 1 from events e
-          where e.id = event_id and is_family_member(e.family_id)
-            and author_id = my_member_id(e.family_id)));
+          where e.id = event_id
+            and author_id = my_member_id(e.family_id)
+            and can_manage_event(e.family_id, e.created_by, e.assign_all, e.assignees)));
 create policy msgs_delete on event_messages for delete using (
   exists (select 1 from events e
           where e.id = event_id
