@@ -265,5 +265,12 @@ create policy notes_delete on notes for delete using (
   is_family_member(family_id)
   and (author_id = my_member_id(family_id) or is_family_admin(family_id)));
 
+-- ───────── Permisos de tabla (RLS decide qué filas) ─────────
+-- Sin estos grant la app recibe "permission denied for table …".
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
+
 -- ───────── Realtime (sincronización en vivo entre celulares) ─────────
 alter publication supabase_realtime add table events, event_messages, notes, family_members;
