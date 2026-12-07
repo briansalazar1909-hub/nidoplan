@@ -1,24 +1,37 @@
 "use client";
 
 import { useState } from "react";
-import { fromKey } from "@/lib/dates";
+import { dateKey, fromKey } from "@/lib/dates";
 import { CATEGORY_LABEL, PRIORITY_COLOR, PRIORITY_LABEL } from "@/lib/select";
 import { useNido } from "@/lib/store";
-import type { Category, Priority } from "@/lib/types";
+import type { Category, FamilyEvent, Priority } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { Sheet } from "./Sheet";
 
-export function CreateEventSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** Crear un evento, o editarlo si llega `eventId`. */
+export function CreateEventSheet({ open, onClose, eventId }: { open: boolean; onClose: () => void; eventId?: string | null }) {
+  const event = useNido((s) => s.events.find((e) => e.id === eventId));
+  return (
+    <Sheet open={open || !!event} onClose={onClose} title={event ? "Editar evento" : "Nuevo evento"}>
+      <EventForm key={event?.id ?? "new"} event={event} onClose={onClose} />
+    </Sheet>
+  );
+}
+
+function EventForm({ event, onClose }: { event?: FamilyEvent; onClose: () => void }) {
   const members = useNido((s) => s.members);
   const selectedDate = useNido((s) => s.selectedDate);
   const addEvent = useNido((s) => s.addEvent);
+  const updateEvent = useNido((s) => s.updateEvent);
+  const start = event ? new Date(event.starts_at) : null;
 
-  const [title, setTitle] = useState("");
-  const [time, setTime] = useState("17:00");
-  const [all, setAll] = useState(true);
-  const [picked, setPicked] = useState<string[]>([]);
-  const [category, setCategory] = useState<Category>("home");
-  const [priority, setPriority] = useState<Priority>("normal");
+  const [title, setTitle] = useState(event?.title ?? "");
+  const [day, setDay] = useState(start ? dateKey(start) : selectedDate);
+  const [time, setTime] = useState(start ? start.toTimeString().slice(0, 5) : "17:00");
+  const [all, setAll] = useState(event?.assign_all ?? true);
+  const [picked, setPicked] = useState<string[]>(event?.assignees ?? []);
+  const [category, setCategory] = useState<Category>(event?.category ?? "home");
+  const [priority, setPriority] = useState<Priority>(event?.priority ?? "normal");
   const [error, setError] = useState("");
 
   function submit(e: React.FormEvent) {
@@ -26,29 +39,31 @@ export function CreateEventSheet({ open, onClose }: { open: boolean; onClose: ()
     if (!title.trim()) return setError("Escribe un título.");
     if (!all && picked.length === 0) return setError("Elige a quién se asigna.");
     const [h, m] = time.split(":").map(Number);
-    const d = fromKey(selectedDate);
+    const d = fromKey(day);
     d.setHours(h || 0, m || 0, 0, 0);
-    addEvent({
+    const data = {
       title: title.trim(), starts_at: d.toISOString(), category, priority,
       assign_all: all, assignees: all ? [] : picked,
-    });
-    setTitle(""); setAll(true); setPicked([]); setCategory("home"); setPriority("normal"); setError("");
+    };
+    if (event) updateEvent(event.id, data);
+    else addEvent(data);
     onClose();
   }
 
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
   return (
-    <Sheet open={open} onClose={onClose} title="Nuevo evento">
         <form onSubmit={submit} className="space-y-4" noValidate>
           <div>
             <label htmlFor="ev-title" className="label">Título</label>
             <input id="ev-title" value={title} onChange={(e) => setTitle(e.target.value)} className="field" placeholder="Ej. Cita con el dentista" />
           </div>
           <div>
-            <label htmlFor="ev-time" className="label">
-              Hora · {fromKey(selectedDate).toLocaleDateString("es", { day: "numeric", month: "short" })}
-            </label>
+            <label htmlFor="ev-date" className="label">Fecha</label>
+            <input id="ev-date" type="date" value={day} onChange={(e) => setDay(e.target.value || selectedDate)} className="field" />
+          </div>
+          <div>
+            <label htmlFor="ev-time" className="label">Hora</label>
             <input id="ev-time" type="time" value={time} onChange={(e) => setTime(e.target.value || "17:00")} className="field" />
           </div>
 
@@ -92,10 +107,9 @@ export function CreateEventSheet({ open, onClose }: { open: boolean; onClose: ()
 
           {error && <p role="alert" className="text-body font-semibold text-error">{error}</p>}
           <button className="min-h-[48px] w-full rounded-full bg-fg text-card text-page">
-            Crear evento
+            {event ? "Guardar cambios" : "Crear evento"}
           </button>
         </form>
-    </Sheet>
   );
 }
 

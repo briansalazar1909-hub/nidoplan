@@ -32,6 +32,7 @@ export default function NidoApp() {
   const [tab, setTab] = useState<Tab>("inicio");
   const [detailId, setDetailId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [family, setFamily] = useState(false);
   const [profile, setProfile] = useState<false | "new" | string>(false);
   const view = useRef<HTMLElement>(null);
@@ -86,8 +87,14 @@ export default function NidoApp() {
       </main>
 
       <BottomBar tab={tab} onTab={setTab} onAdd={() => setCreating(true)} />
-      <EventDetailSheet eventId={detailId} onClose={() => setDetailId(null)} />
-      <CreateEventSheet open={creating} onClose={() => setCreating(false)} />
+      <EventDetailSheet
+        eventId={detailId} onClose={() => setDetailId(null)}
+        onEdit={(id) => { setDetailId(null); setEditingId(id); }}
+      />
+      <CreateEventSheet
+        open={creating} eventId={editingId}
+        onClose={() => { setCreating(false); setEditingId(null); }}
+      />
       <Sheet open={family} onClose={() => setFamily(false)} title="Tu tribu">
         <TribePanel onProfile={(t) => { setFamily(false); setProfile(t); }} />
       </Sheet>

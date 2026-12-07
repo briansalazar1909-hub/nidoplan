@@ -72,3 +72,7 @@ export const useNotes = create<NotesState>((set, get) => ({
     saveSoon(noteId);
   },
 }));
+
+/** Evento borrado: sus notas quedan generales (en Supabase lo hace `on delete set null`). */
+export const unlinkNotes = (eventId: string) =>
+  useNotes.setState((s) => ({ notes: s.notes.map((n) => (n.eventId === eventId ? { ...n, eventId: null } : n)) }));

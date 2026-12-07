@@ -28,6 +28,8 @@ interface NidoState {
   setFilter: (id: string) => void;
   setDate: (key: string) => void;
   addEvent: (e: NewEvent) => void;
+  updateEvent: (id: string, e: NewEvent) => void;
+  removeEvent: (id: string) => void;
   saveMember: (input: MemberInput, id?: string) => void;
   family: Family;
   members: Member[];
@@ -69,6 +71,18 @@ export const useNido = create<NidoState>((set, get) => ({
     const ev: FamilyEvent = { ...e, id: crypto.randomUUID(), family_id: s.family.id, status: "pending" };
     set({ events: [...s.events, ev] });
     if (s.mode === "cloud") run(cloud.insertEvent(ev, s.currentId), fail);
+  },
+
+  updateEvent: (id, e) => {
+    const s = get();
+    set({ events: s.events.map((x) => (x.id === id ? { ...x, ...e } : x)) });
+    if (s.mode === "cloud") run(cloud.updateEvent(id, e), fail);
+  },
+
+  removeEvent: (id) => {
+    const s = get();
+    set({ events: s.events.filter((x) => x.id !== id), messages: s.messages.filter((m) => m.event_id !== id) });
+    if (s.mode === "cloud") run(cloud.deleteEvent(id), fail);
   },
 
   saveMember: (input, id) => {

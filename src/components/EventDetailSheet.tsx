@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { newItem, useNotes, type Note } from "@/lib/notes";
+import { newItem, unlinkNotes, useNotes, type Note } from "@/lib/notes";
 import { CATEGORY_LABEL, PRIORITY_LABEL, PRIORITY_TINT } from "@/lib/select";
 import { useNido } from "@/lib/store";
 import type { FamilyEvent } from "@/lib/types";
@@ -10,20 +10,24 @@ import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
 
 /** Detalle de evento: cabecera, notas/checklist editables y chat entre participantes. */
-export function EventDetailSheet({ eventId, onClose }: { eventId: string | null; onClose: () => void }) {
+export function EventDetailSheet({
+  eventId, onClose, onEdit,
+}: { eventId: string | null; onClose: () => void; onEdit: (id: string) => void }) {
   const ev = useNido((s) => s.events.find((e) => e.id === eventId));
   return (
     <Sheet open={!!ev} onClose={onClose} title={ev?.title ?? "Evento"}>
-      {ev && <Body ev={ev} />}
+      {ev && <Body key={ev.id} ev={ev} onClose={onClose} onEdit={onEdit} />}
     </Sheet>
   );
 }
 
-function Body({ ev }: { ev: FamilyEvent }) {
+function Body({ ev, onClose, onEdit }: { ev: FamilyEvent; onClose: () => void; onEdit: (id: string) => void }) {
   const members = useNido((s) => s.members);
   const messages = useNido((s) => s.messages);
   const currentId = useNido((s) => s.currentId);
   const send = useNido((s) => s.send);
+  const removeEvent = useNido((s) => s.removeEvent);
+  const [asking, setAsking] = useState(false);
   const [draft, setDraft] = useState("");
   const end = useRef<HTMLLIElement>(null);
 
@@ -59,6 +63,33 @@ function Body({ ev }: { ev: FamilyEvent }) {
           </span>
         </div>
       </div>
+
+      {asking ? (
+        <div role="alertdialog" aria-label="Eliminar evento" className="glass p-3">
+          <p className="text-body font-semibold">¿Eliminar este evento?</p>
+          <p className="text-meta text-mute">Se borra su chat. Las notas se conservan sin vínculo.</p>
+          <div className="mt-2 flex gap-2">
+            <button
+              onClick={() => { onClose(); removeEvent(ev.id); unlinkNotes(ev.id); }}
+              className="min-h-tap flex-1 rounded-full bg-error text-body font-semibold text-white"
+            >
+              Eliminar
+            </button>
+            <button onClick={() => setAsking(false)} className="min-h-tap flex-1 rounded-full bg-fg/[0.07] text-body font-semibold">
+              Cancelar
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex gap-2">
+          <button onClick={() => onEdit(ev.id)} className="inline-flex min-h-tap flex-1 items-center justify-center gap-2 rounded-full bg-fg/[0.07] text-body font-semibold">
+            <Icon name="edit" size={16} /> Editar
+          </button>
+          <button onClick={() => setAsking(true)} className="inline-flex min-h-tap flex-1 items-center justify-center gap-2 rounded-full border border-error/30 text-body font-semibold text-error">
+            <Icon name="close" size={16} /> Eliminar
+          </button>
+        </div>
+      )}
 
       <NotesBlock eventId={ev.id} />
 

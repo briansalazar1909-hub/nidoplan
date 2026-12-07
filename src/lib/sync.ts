@@ -236,5 +236,15 @@ function subscribe(fid: string) {
       if (noteDirty(id)) return; // hay cambios locales sin enviar
       useNotes.setState((s) => ({ notes: merge(s.notes, c, toNote, (a, b) => b.ts.localeCompare(a.ts)) }));
     })
+    // Postgres Changes no filtra los DELETE: sin esto otros celulares no ven los borrados.
+    .on("postgres_changes", { event: "DELETE", schema: "public", table: "events" }, (p) => {
+      const id = (p.old as Row).id;
+      useNido.setState((s) => ({ events: s.events.filter((e) => e.id !== id), messages: s.messages.filter((m) => m.event_id !== id) }));
+      useNotes.setState((s) => ({ notes: s.notes.map((n) => (n.eventId === id ? { ...n, eventId: null } : n)) }));
+    })
+    .on("postgres_changes", { event: "DELETE", schema: "public", table: "notes" }, (p) =>
+      useNotes.setState((s) => ({ notes: s.notes.filter((n) => n.id !== (p.old as Row).id) })))
+    .on("postgres_changes", { event: "DELETE", schema: "public", table: "family_members" }, (p) =>
+      useNido.setState((s) => ({ members: s.members.filter((m) => m.id !== (p.old as Row).id || m.id === s.currentId) })))
     .subscribe();
 }

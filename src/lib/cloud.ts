@@ -70,6 +70,9 @@ export const cloud = {
       id: e.id, family_id: e.family_id, title: e.title, starts_at: e.starts_at, category: e.category,
       priority: e.priority, assign_all: e.assign_all, assignees: e.assignees, status: e.status, created_by: createdBy,
     }),
+  updateEvent: (id: string, e: Pick<FamilyEvent, "title" | "starts_at" | "category" | "priority" | "assign_all" | "assignees">): Done =>
+    db().from("events").update(e).eq("id", id),
+  deleteEvent: (id: string): Done => db().from("events").delete().eq("id", id),
   setStatus: (id: string, status: FamilyEvent["status"]): Done =>
     db().from("events").update({ status }).eq("id", id),
   insertMember: (m: Member): Done =>
