@@ -62,3 +62,7 @@ begin
    where family_id = fid and me = any (assignees);
   delete from family_members where id = me;
 end $$;
+
+-- Solo usuarios con sesión (las sesiones anónimas usan el rol authenticated).
+revoke execute on function delete_family(uuid), leave_family(uuid) from public, anon;
+grant execute on function delete_family(uuid), leave_family(uuid) to authenticated;

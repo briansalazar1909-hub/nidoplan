@@ -169,6 +169,10 @@ begin
   delete from family_members where id = me;
 end $$;
 
+-- Solo usuarios con sesión (las sesiones anónimas usan el rol authenticated).
+revoke execute on function delete_family(uuid), leave_family(uuid) from public, anon;
+grant execute on function delete_family(uuid), leave_family(uuid) to authenticated;
+
 -- ───────── Guardas (triggers) ─────────
 -- Un no-admin solo puede completar (pending ⇄ completed); nunca editar ni aprobar.
 create or replace function events_guard() returns trigger
