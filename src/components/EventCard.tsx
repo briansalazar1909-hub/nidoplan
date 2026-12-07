@@ -64,22 +64,19 @@ export function EventList({
 export function EventCard({ ev, onOpen }: { ev: FamilyEvent; onOpen: (id: string) => void }) {
   const members = useNido((s) => s.members);
   const count = useNido((s) => s.messages.filter((m) => m.event_id === ev.id).length);
-  const currentId = useNido((s) => s.currentId);
   const complete = useNido((s) => s.complete);
   const approve = useNido((s) => s.approve);
   const noteCount = useNotes((s) => s.notes.filter((n) => n.eventId === ev.id).length);
   const [burst, setBurst] = useState(0);
 
-  const me = members.find((m) => m.id === currentId)!;
   const owner = ev.assign_all ? null : members.find((m) => m.id === ev.assignees[0]);
-  const mine = ev.assign_all || ev.assignees.includes(me.id);
   const done = ev.status === "approved";
   const time = new Date(ev.starts_at).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
 
-  const canComplete = ev.status === "pending" && mine;
-  const canApprove = ev.status === "completed" && me.role === "admin";
+  const canComplete = ev.status === "pending";
+  const canApprove = ev.status === "completed";
   const interactive = canComplete || canApprove;
-  const label = canComplete ? "Marcar como hecho" : canApprove ? "Confirmar" : done ? "Completado" : ev.status === "completed" ? "En revisión" : "Solo los asignados";
+  const label = canComplete ? "Marcar como hecho" : canApprove ? "Confirmar" : "Completado";
 
   function check() {
     if (canComplete) complete(ev.id);
@@ -120,7 +117,7 @@ export function EventCard({ ev, onOpen }: { ev: FamilyEvent; onOpen: (id: string
           aria-label={label} aria-pressed={done || ev.status === "completed"}
           className={`relative grid h-9 w-9 place-items-center rounded-full before:absolute before:-inset-1 before:content-[''] ${
             done ? "bg-success text-white" : ev.status === "completed" ? "bg-white text-fg ring-1 ring-fg/15" : "bg-white/60 text-fg ring-1 ring-fg/15"
-          } ${!interactive && !done && ev.status === "pending" ? "opacity-50" : ""}`}
+          }`}
         >
           <Icon name="check" size={17} stroke={2.2} />
         </motion.button>

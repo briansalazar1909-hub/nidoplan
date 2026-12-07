@@ -6,15 +6,12 @@ import { CATEGORY_LABEL, PRIORITY_COLOR, PRIORITY_LABEL } from "@/lib/select";
 import { useNido } from "@/lib/store";
 import type { Category, Priority } from "@/lib/types";
 import { Avatar } from "./Avatar";
-import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
 
 export function CreateEventSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const members = useNido((s) => s.members);
-  const currentId = useNido((s) => s.currentId);
   const selectedDate = useNido((s) => s.selectedDate);
   const addEvent = useNido((s) => s.addEvent);
-  const isAdmin = members.find((m) => m.id === currentId)?.role === "admin";
 
   const [title, setTitle] = useState("");
   const [time, setTime] = useState("17:00");
@@ -43,11 +40,6 @@ export function CreateEventSheet({ open, onClose }: { open: boolean; onClose: ()
 
   return (
     <Sheet open={open} onClose={onClose} title="Nuevo evento">
-      {!isAdmin ? (
-        <p className="flex items-center gap-2 rounded-2xl bg-fg/[0.05] p-4 text-body text-mute">
-          <Icon name="lock" size={16} /> Solo los admins pueden crear eventos.
-        </p>
-      ) : (
         <form onSubmit={submit} className="space-y-4" noValidate>
           <div>
             <label htmlFor="ev-title" className="label">Título</label>
@@ -103,7 +95,6 @@ export function CreateEventSheet({ open, onClose }: { open: boolean; onClose: ()
             Crear evento
           </button>
         </form>
-      )}
     </Sheet>
   );
 }

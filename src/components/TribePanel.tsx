@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useState } from "react";
 import { useNido } from "@/lib/store";
-import { errText, exitFamily } from "@/lib/sync";
+import { errText, exitFamily, removeMember } from "@/lib/sync";
 import { Avatar } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
 
@@ -82,12 +82,53 @@ function ExitZone({ isAdmin }: { isAdmin: boolean }) {
   );
 }
 
+/** Admin: botón de expulsar con confirmación en línea (ocupa una fila propia). */
+function RemoveMember({ id, name }: { id: string; name: string }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function confirm() {
+    setBusy(true);
+    setError("");
+    try {
+      await removeMember(id);
+    } catch (e) {
+      setError(errText(e));
+      setBusy(false);
+    }
+  }
+
+  if (!asking)
+    return (
+      <button onClick={() => setAsking(true)} aria-label={`Eliminar a ${name}`} className="grid min-h-tap min-w-tap place-items-center rounded-full text-error">
+        <Icon name="close" size={17} />
+      </button>
+    );
+  return (
+    <div role="alertdialog" aria-label={`Eliminar a ${name}`} className="w-full">
+      <p className="text-body font-semibold">¿Eliminar a {name} del grupo familiar?</p>
+      <p className="text-meta text-mute">Se borran también sus notas y mensajes.</p>
+      <div className="mt-2 flex gap-2">
+        <button disabled={busy} onClick={confirm} className="min-h-tap flex-1 rounded-full bg-error text-body font-semibold text-white disabled:opacity-60">
+          {busy ? "Un momento…" : "Eliminar"}
+        </button>
+        <button disabled={busy} onClick={() => setAsking(false)} className="min-h-tap flex-1 rounded-full bg-fg/[0.07] text-body font-semibold">
+          Cancelar
+        </button>
+      </div>
+      {error && <p role="alert" className="mt-1 text-meta font-semibold text-error">{error}</p>}
+    </div>
+  );
+}
+
 export function TribePanel({ onProfile }: { onProfile: (t: "new" | string) => void }) {
   const family = useNido((s) => s.family);
   const members = useNido((s) => s.members);
   const currentId = useNido((s) => s.currentId);
   const setCurrent = useNido((s) => s.setCurrent);
   const mode = useNido((s) => s.mode);
+  const isAdmin = members.find((m) => m.id === currentId)?.role === "admin";
   // La app se renderiza solo en cliente (page.tsx, ssr: false): window existe.
   const [platform, setPlatform] = useState<Platform>(() =>
     /android/i.test(navigator.userAgent) ? "android" : "ios",
@@ -192,7 +233,7 @@ export function TribePanel({ onProfile }: { onProfile: (t: "new" | string) => vo
         </div>
         <ul className="space-y-2">
           {members.map((m) => (
-            <li key={m.id} className="glass flex items-center gap-3 p-3">
+            <li key={m.id} className="glass flex flex-wrap items-center gap-3 p-3">
               <Avatar member={m} size={44} ring={m.id === currentId} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-card">
@@ -216,13 +257,14 @@ export function TribePanel({ onProfile }: { onProfile: (t: "new" | string) => vo
               >
                 <Icon name="edit" size={17} />
               </button>
+              {isAdmin && m.id !== currentId && <RemoveMember id={m.id} name={m.name} />}
             </li>
           ))}
         </ul>
         {mode === "local" && <p className="mt-2 text-meta text-mute">Usando la app como {members.find((m) => m.id === currentId)?.name}.</p>}
       </div>
 
-      <ExitZone isAdmin={members.find((m) => m.id === currentId)?.role === "admin"} />
+      <ExitZone isAdmin={isAdmin} />
     </div>
   );
 }

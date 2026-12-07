@@ -185,6 +185,25 @@ export async function exitFamily(action: "leave_family" | "delete_family") {
   window.location.replace("/"); // recarga: estado en memoria vacío y sin ?join=
 }
 
+/** Admin: expulsa a otro integrante (RPC) y refleja el cambio sin esperar a Realtime. */
+export async function removeMember(id: string) {
+  if (supabase) {
+    const r = await supabase.rpc("remove_member", { p_member_id: id });
+    if (r.error) throw r.error;
+  }
+  useNido.setState((s) => ({
+    members: s.members.filter((m) => m.id !== id),
+    messages: s.messages.filter((m) => m.author_id !== id),
+    events: s.events.map((e) => {
+      if (!e.assignees.includes(id)) return e;
+      const assignees = e.assignees.filter((a) => a !== id);
+      return { ...e, assignees, assign_all: e.assign_all || assignees.length === 0 };
+    }),
+    filterId: s.filterId === id ? "all" : s.filterId,
+  }));
+  useNotes.setState((s) => ({ notes: s.notes.filter((n) => n.authorId !== id) }));
+}
+
 // ───────── Realtime ─────────
 type Change = RealtimePostgresChangesPayload<Row>;
 

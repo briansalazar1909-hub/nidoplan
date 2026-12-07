@@ -66,7 +66,6 @@ export const useNido = create<NidoState>((set, get) => ({
 
   addEvent: (e) => {
     const s = get();
-    if (s.members.find((m) => m.id === s.currentId)?.role !== "admin") return; // RLS: solo admin crea
     const ev: FamilyEvent = { ...e, id: crypto.randomUUID(), family_id: s.family.id, status: "pending" };
     set({ events: [...s.events, ev] });
     if (s.mode === "cloud") run(cloud.insertEvent(ev, s.currentId), fail);
@@ -98,7 +97,7 @@ export const useNido = create<NidoState>((set, get) => ({
   approve: (eventId) => {
     const s = get();
     const ev = s.events.find((e) => e.id === eventId);
-    if (s.members.find((m) => m.id === s.currentId)?.role !== "admin" || !ev || ev.status === "approved") return;
+    if (!ev || ev.status === "approved") return;
     set({ events: s.events.map((e) => (e.id === eventId ? { ...e, status: "approved" } : e)) });
     if (s.mode === "cloud") run(cloud.setStatus(eventId, "approved"), fail);
   },

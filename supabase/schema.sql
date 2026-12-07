@@ -173,23 +173,38 @@ end $$;
 revoke execute on function delete_family(uuid), leave_family(uuid) from public, anon;
 grant execute on function delete_family(uuid), leave_family(uuid) to authenticated;
 
+-- ───────── RPC: expulsar integrante (solo admin) ─────────
+create or replace function remove_member(p_member_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare fid uuid;
+begin
+  select family_id into fid from family_members where id = p_member_id;
+  if fid is null or not is_family_admin(fid) then
+    raise exception 'Solo un admin puede eliminar integrantes de su familia';
+  end if;
+  if p_member_id = my_member_id(fid) then
+    raise exception 'Para salir usa "Salir de esta familia"';
+  end if;
+
+  delete from notes where author_id = p_member_id;
+  update events set created_by = null where created_by = p_member_id;
+  update events
+     set assignees = array_remove(assignees, p_member_id),
+         assign_all = assign_all or cardinality(array_remove(assignees, p_member_id)) = 0
+   where family_id = fid and p_member_id = any (assignees);
+  delete from family_members where id = p_member_id; -- arrastra sus mensajes
+end $$;
+
+revoke execute on function remove_member(uuid) from public, anon;
+grant execute on function remove_member(uuid) to authenticated;
+
 -- ───────── Guardas (triggers) ─────────
--- Un no-admin solo puede completar (pending ⇄ completed); nunca editar ni aprobar.
+-- La guarda ya no distingue roles: solo impide mover un evento a otra familia.
 create or replace function events_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if current_setting('nido.cleanup', true) = 'on' then return new; end if;
-  if not is_family_admin(new.family_id) then
-    if (new.family_id, new.title, new.starts_at, new.category, new.priority,
-        new.assign_all, new.assignees, new.created_by)
-       is distinct from
-       (old.family_id, old.title, old.starts_at, old.category, old.priority,
-        old.assign_all, old.assignees, old.created_by) then
-      raise exception 'Solo un admin puede editar el evento';
-    end if;
-    if new.status = 'approved' and old.status is distinct from 'approved' then
-      raise exception 'Solo un admin puede aprobar';
-    end if;
+  if new.family_id <> old.family_id then
+    raise exception 'No se puede cambiar la familia del evento';
   end if;
   return new;
 end $$;
@@ -234,14 +249,9 @@ create policy members_select on family_members for select using (is_family_membe
 create policy members_admin_write on family_members for all
   using (is_family_admin(family_id)) with check (is_family_admin(family_id));
 
--- events: todos leen; admin gestiona; asignado puede marcar completed (el trigger limita columnas)
-create policy events_select on events for select using (is_family_member(family_id));
-create policy events_admin_write on events for all
-  using (is_family_admin(family_id)) with check (is_family_admin(family_id));
-create policy events_assignee_complete on events for update
-  using (is_family_member(family_id)
-         and (assign_all or my_member_id(family_id) = any (assignees)))
-  with check (status in ('pending', 'completed'));
+-- events: cualquier miembro de la familia crea, edita, aprueba, completa y borra
+create policy events_member_all on events for all
+  using (is_family_member(family_id)) with check (is_family_member(family_id));
 
 -- event_messages: lectura para la familia; escribe solo como uno mismo
 create policy msgs_select on event_messages for select using (
@@ -255,15 +265,13 @@ create policy msgs_delete on event_messages for delete using (
           where e.id = event_id
             and (author_id = my_member_id(e.family_id) or is_family_admin(e.family_id))));
 
--- notes: la familia lee y edita (checklists compartidas); crea como uno mismo; borra autor o admin
+-- notes: la familia lee, edita y borra; crea como uno mismo
 create policy notes_select on notes for select using (is_family_member(family_id));
 create policy notes_insert on notes for insert with check (
   is_family_member(family_id) and author_id = my_member_id(family_id));
 create policy notes_update on notes for update
   using (is_family_member(family_id)) with check (is_family_member(family_id));
-create policy notes_delete on notes for delete using (
-  is_family_member(family_id)
-  and (author_id = my_member_id(family_id) or is_family_admin(family_id)));
+create policy notes_delete on notes for delete using (is_family_member(family_id));
 
 -- ───────── Permisos de tabla (RLS decide qué filas) ─────────
 -- Sin estos grant la app recibe "permission denied for table …".
